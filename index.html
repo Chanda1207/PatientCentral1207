@@ -155,7 +155,7 @@
             <span class="card-title">Immunizations</span>
             <span id="immunizations-preview" class="card-preview" role="list">Loading…</span>
           </summary>
-          <div class="card-content"><ul id="immunizations-list"></ul></div>
+          <div class="card-content"><ul id="immunizations-list" class="dated-groups"></ul></div>
         </details>
       </div>
 
@@ -282,7 +282,7 @@
       renderDatedCardList("results-list", "results-preview", data.results.filter(function (item) { return !isVitalObservation(item); }), resultLine);
       renderCardList("allergies-list", "allergies-preview", data.allergies, function (item) { return codeText(item.code); });
       renderCardList("medications-list", "medications-preview", data.medications, medicationName);
-      renderCardList("immunizations-list", "immunizations-preview", data.immunizations, function (item) { return codeText(item.vaccineCode); });
+      renderDatedCardList("immunizations-list", "immunizations-preview", data.immunizations, function (item) { return codeText(item.vaccineCode); });
     }
 
     function codingCodes(codeableConcept) {
@@ -404,27 +404,38 @@
       return name + (value ? ": " + value : "");
     }
 
-    function observationDate(observation) {
-      var period = observation.effectivePeriod || {};
-      var timing = observation.effectiveTiming || {};
+    function observationDate(resource) {
+      var period = resource.effectivePeriod || {};
+      var timing = resource.effectiveTiming || {};
       var event = Array.isArray(timing.event) ? timing.event[0] : "";
-      var dateValue = observation.effectiveDateTime
-        || observation.effectiveInstant
-        || period.start
-        || period.end
-        || event
-        || observation.issued
-        || "";
-      var parts = String(dateValue).match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/);
-      if (!parts) return { key: "", label: "Date not recorded" };
+      var values = [
+        resource.occurrenceDateTime,
+        resource.effectiveDateTime,
+        resource.effectiveInstant,
+        period.start,
+        period.end,
+        event,
+        resource.occurrenceString,
+        resource.recorded,
+        resource.issued
+      ];
+      for (var index = 0; index < values.length; index += 1) {
+        var date = formatObservationDate(values[index]);
+        if (date) return date;
+      }
+      return { key: "", label: "Date not recorded" };
+    }
+
+    function formatObservationDate(value) {
+      if (!value) return null;
+      var parts = String(value).match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/);
+      if (!parts) return null;
       if (!parts[2]) return { key: parts[1], label: parts[1] };
 
       var month = Number(parts[2]);
       var day = parts[3] ? Number(parts[3]) : 0;
       var monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      if (month < 1 || month > 12 || (parts[3] && (day < 1 || day > 31))) {
-        return { key: "", label: "Date not recorded" };
-      }
+      if (month < 1 || month > 12 || (parts[3] && (day < 1 || day > 31))) return null;
 
       return {
         key: parts[0],
