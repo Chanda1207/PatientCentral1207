@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My summary | SMART Patient App</title>
+  <title>Patient summary | SMART Patient App</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
@@ -44,7 +44,7 @@
 </head>
 <body>
   <main>
-    <h1>My summary</h1>
+    <h1 id="page-title">Patient summary</h1>
 
     <section id="signed-out">
       <p>Sign in to the selected SMART sandbox sample patient to view an International Patient Summary and create a SMART Health Link.</p>
@@ -250,7 +250,10 @@
       var gender = patient.gender || "Not recorded";
       var birthDate = formatBirthDate(patient.birthDate);
       var age = formatAge(patient.birthDate);
-      document.getElementById("patient-name").textContent = formatName(patient);
+      var patientName = formatName(patient);
+      document.title = patientName + " | SMART Patient App";
+      document.getElementById("page-title").textContent = "Summary for " + patientName;
+      document.getElementById("patient-name").textContent = patientName;
       document.getElementById("patient-gender").textContent = gender;
       document.getElementById("patient-birth-date").textContent = birthDate;
       document.getElementById("patient-age").textContent = age;
