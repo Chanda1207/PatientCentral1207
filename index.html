@@ -23,6 +23,11 @@
     #summary-allergies { --card-fill: #fff0e8; --card-accent: #8a4828; }
     #summary-medications { --card-fill: #e9f7f8; --card-accent: #23656b; }
     #summary-immunizations { --card-fill: #fbedf2; --card-accent: #87405d; }
+    #summary-encounters { --card-fill: #edf2ff; --card-accent: #425f9b; }
+    #summary-diagnostic-reports { --card-fill: #fff0f2; --card-accent: #8a3d4c; }
+    #summary-procedures { --card-fill: #eef4e4; --card-accent: #4c672c; }
+    #summary-care-plans { --card-fill: #f1efff; --card-accent: #5d5295; }
+    #summary-goals { --card-fill: #fff3e8; --card-accent: #875126; }
     .dashboard-card > summary { cursor: pointer; list-style: none; padding: 1rem; }
     .dashboard-card > summary::-webkit-details-marker { display: none; }
     .dashboard-card > summary::after { content: "Select to open section"; display: block; margin-top: .5rem; color: #064f85; font-size: .9rem; }
@@ -84,6 +89,11 @@
           <li><a href="#summary-allergies">Allergies</a></li>
           <li><a href="#summary-medications">Medications</a></li>
           <li><a href="#summary-immunizations">Immunizations</a></li>
+          <li><a href="#summary-encounters">Visits</a></li>
+          <li><a href="#summary-diagnostic-reports">Diagnostic reports</a></li>
+          <li><a href="#summary-procedures">Procedures</a></li>
+          <li><a href="#summary-care-plans">Care plans</a></li>
+          <li><a href="#summary-goals">Health goals</a></li>
         </ul>
       </nav>
 
@@ -155,6 +165,46 @@
             <span id="immunizations-preview" class="card-preview" role="list">Loading…</span>
           </summary>
           <div class="card-content"><ul id="immunizations-list" class="dated-groups"></ul></div>
+        </details>
+
+        <details class="dashboard-card" id="summary-encounters">
+          <summary>
+            <span class="card-title">Visits</span>
+            <span id="encounters-preview" class="card-preview" role="list">Loading…</span>
+          </summary>
+          <div class="card-content"><ul id="encounters-list" class="dated-groups"></ul></div>
+        </details>
+
+        <details class="dashboard-card" id="summary-diagnostic-reports">
+          <summary>
+            <span class="card-title">Diagnostic reports</span>
+            <span id="diagnostic-reports-preview" class="card-preview" role="list">Loading…</span>
+          </summary>
+          <div class="card-content"><ul id="diagnostic-reports-list" class="dated-groups"></ul></div>
+        </details>
+
+        <details class="dashboard-card" id="summary-procedures">
+          <summary>
+            <span class="card-title">Procedures</span>
+            <span id="procedures-preview" class="card-preview" role="list">Loading…</span>
+          </summary>
+          <div class="card-content"><ul id="procedures-list" class="dated-groups"></ul></div>
+        </details>
+
+        <details class="dashboard-card" id="summary-care-plans">
+          <summary>
+            <span class="card-title">Care plans</span>
+            <span id="care-plans-preview" class="card-preview" role="list">Loading…</span>
+          </summary>
+          <div class="card-content"><ul id="care-plans-list" class="dated-groups"></ul></div>
+        </details>
+
+        <details class="dashboard-card" id="summary-goals">
+          <summary>
+            <span class="card-title">Health goals</span>
+            <span id="goals-preview" class="card-preview" role="list">Loading…</span>
+          </summary>
+          <div class="card-content"><ul id="goals-list" class="dated-groups"></ul></div>
         </details>
       </div>
 
@@ -305,7 +355,12 @@
         search(client, "AllergyIntolerance", id),
         search(client, "MedicationRequest", id),
         search(client, "Immunization", id),
-        search(client, "Observation", id)
+        search(client, "Observation", id),
+        search(client, "Encounter", id),
+        search(client, "DiagnosticReport", id),
+        search(client, "Procedure", id),
+        search(client, "CarePlan", id),
+        search(client, "Goal", id)
       ]).then(function (rows) {
         summary = {
           patient: rows[0],
@@ -313,7 +368,12 @@
           allergies: rows[2],
           medications: rows[3],
           immunizations: rows[4],
-          results: rows[5]
+          results: rows[5],
+          encounters: rows[6],
+          diagnosticReports: rows[7],
+          procedures: rows[8],
+          carePlans: rows[9],
+          goals: rows[10]
         };
         return summary;
       });
@@ -325,7 +385,9 @@
         .then(function (bundle) {
           return collectPages(client, bundle, []);
         })
-        .catch(function () { return []; });
+        .catch(function (error) {
+          throw new Error("Could not load " + type + " records: " + (error.message || String(error)));
+        });
     }
 
     function collectPages(client, bundle, resources) {
@@ -363,6 +425,11 @@
       renderCardList("allergies-list", "allergies-preview", data.allergies, function (item) { return codeText(item.code); });
       renderCardList("medications-list", "medications-preview", data.medications, medicationName);
       renderDatedCardList("immunizations-list", "immunizations-preview", data.immunizations, function (item) { return codeText(item.vaccineCode); });
+      renderDatedCardList("encounters-list", "encounters-preview", data.encounters, encounterLine);
+      renderDatedCardList("diagnostic-reports-list", "diagnostic-reports-preview", data.diagnosticReports, diagnosticReportLine);
+      renderDatedCardList("procedures-list", "procedures-preview", data.procedures, procedureLine);
+      renderDatedCardList("care-plans-list", "care-plans-preview", data.carePlans, carePlanLine);
+      renderDatedCardList("goals-list", "goals-preview", data.goals, goalLine);
     }
 
     function codingCodes(codeableConcept) {
@@ -504,29 +571,38 @@
         .trim();
     }
 
-    function observationDate(resource) {
-      var period = resource.effectivePeriod || {};
+    function resourceDate(resource) {
+      var period = resource.effectivePeriod || resource.performedPeriod || resource.period || {};
       var timing = resource.effectiveTiming || {};
       var event = Array.isArray(timing.event) ? timing.event[0] : "";
+      var targetDates = (Array.isArray(resource.target) ? resource.target : []).map(function (target) {
+        return target.dueDate;
+      }).filter(Boolean);
       var values = [
         resource.occurrenceDateTime,
+        resource.performedDateTime,
         resource.effectiveDateTime,
         resource.effectiveInstant,
+        resource.authoredOn,
+        resource.issued,
+        resource.date,
+        resource.created,
+        resource.startDate,
         period.start,
         period.end,
         event,
         resource.occurrenceString,
+        resource.performedString,
         resource.recorded,
-        resource.issued
-      ];
+      ].concat(targetDates);
       for (var index = 0; index < values.length; index += 1) {
-        var date = formatObservationDate(values[index]);
+        var date = formatResourceDate(values[index]);
         if (date) return date;
       }
       return { key: "", label: "Date not recorded" };
     }
 
-    function formatObservationDate(value) {
+    function formatResourceDate(value) {
       if (!value) return null;
       var parts = String(value).match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/);
       if (!parts) return null;
@@ -695,7 +771,7 @@
       var list = document.getElementById(listId);
       var preview = document.getElementById(previewId);
       var rows = items.map(function (item, index) {
-        var date = observationDate(item);
+        var date = resourceDate(item);
         return {
           key: date.key,
           date: date.label,
@@ -946,6 +1022,77 @@
       return codeText(resource.medicationCodeableConcept)
         || (resource.medicationReference && resource.medicationReference.display)
         || "Medication";
+    }
+
+    function encounterLine(resource) {
+      var types = (Array.isArray(resource.type) ? resource.type : []).map(codeText).filter(Boolean);
+      var name = types.join(", ")
+        || codeText(resource.serviceType)
+        || (resource.class && resource.class.display)
+        || "Visit";
+      var reasons = (Array.isArray(resource.reasonCode) ? resource.reasonCode : []).map(codeText).filter(Boolean);
+      return resourceDetails([name, statusText(resource.status), reasons.join(", ")]);
+    }
+
+    function diagnosticReportLine(resource) {
+      var details = [codeText(resource.code) || "Diagnostic report", statusText(resource.status), resource.conclusion || ""];
+      var results = (Array.isArray(resource.result) ? resource.result : []).map(function (reference) {
+        var path = String(reference.reference || "").replace(/\/_history\/[^/]+$/, "");
+        var id = path.split("/").pop();
+        var observation = summary.results.filter(function (item) { return item.id === id; })[0];
+        return observation ? resultLine(observation) : (reference.display || "");
+      }).filter(Boolean);
+      if (results.length) details.push("Reported results: " + results.join("; "));
+      return resourceDetails(details);
+    }
+
+    function procedureLine(resource) {
+      var bodySites = (Array.isArray(resource.bodySite) ? resource.bodySite : []).map(codeText).filter(Boolean);
+      return resourceDetails([
+        codeText(resource.code) || "Procedure",
+        statusText(resource.status),
+        resource.outcome ? codeText(resource.outcome) : "",
+        bodySites.join(", ")
+      ]);
+    }
+
+    function carePlanLine(resource) {
+      var categories = (Array.isArray(resource.category) ? resource.category : []).map(codeText).filter(Boolean);
+      return resourceDetails([
+        resource.title || categories.join(", ") || resource.description || "Care plan",
+        statusText(resource.status),
+        statusText(resource.intent)
+      ]);
+    }
+
+    function goalLine(resource) {
+      var targets = (Array.isArray(resource.target) ? resource.target : []).map(function (target) {
+        var detail = target.detailString
+          || codeText(target.detailCodeableConcept)
+          || (target.detailQuantity ? quantityText(target.detailQuantity) : "");
+        var measure = codeText(target.measure);
+        var targetText = measure && detail ? measure + ": " + detail : (detail || measure);
+        if (target.dueDate) {
+          var dueDate = formatResourceDate(target.dueDate);
+          targetText = resourceDetails([targetText, dueDate ? "Due " + dueDate.label : ""]);
+        }
+        return targetText;
+      }).filter(Boolean);
+      return resourceDetails([
+        codeText(resource.description) || "Health goal",
+        statusText(resource.lifecycleStatus),
+        targets.join("; ")
+      ]);
+    }
+
+    function statusText(value) {
+      if (!value) return "";
+      var text = String(value).replace(/-/g, " ");
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    function resourceDetails(parts) {
+      return parts.filter(Boolean).join(" — ");
     }
 
     function resultLine(resource) {
