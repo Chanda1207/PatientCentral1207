@@ -246,18 +246,20 @@
       });
     }
 
-    // Completes the SMART redirect and restores a saved session; the student should see a loading message before the patient record or signed-out links.
+    // Completes the SMART redirect and reads any OAuth error; the student should see the record or a sign-in message with useful details.
     function startRecord() {
       var params = new URLSearchParams(location.search);
       var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
       document.getElementById("signed-out").hidden = true;
       document.getElementById("status").hidden = false;
-      FHIR.oauth2.ready().then(loadRecord).catch(function () {
+      FHIR.oauth2.ready().then(loadRecord).catch(function (cause) {
         document.getElementById("status").hidden = true;
         document.getElementById("signed-out").hidden = false;
         if (cameBackFromAuth) {
           var error = document.getElementById("error");
-          error.textContent = "We couldn't complete sign-in. Please start again.";
+          var reason = cause && (cause.message || cause.error_description || cause.error);
+          error.textContent = "We couldn't complete sign-in. Please start again."
+            + (reason ? " Details: " + String(reason) : "");
           error.hidden = false;
         }
       });
