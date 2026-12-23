@@ -7,7 +7,7 @@
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 68rem; line-height: 1.45; padding: 0 1rem; }
+    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 68rem; line-height: 1.45; padding: 0 1rem; color: #24313f; background: #f2f5f9; }
     section { margin-top: 1.5rem; }
     h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
     .summary-nav ul { display: flex; flex-wrap: wrap; gap: .5rem 1rem; list-style: none; margin: .5rem 0; padding: 0; }
@@ -15,14 +15,21 @@
     a:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid #123f67; outline-offset: 3px; }
     [id^="summary-"] { scroll-margin-top: 1rem; }
     .dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
-    .dashboard-card { min-width: 0; margin: 0; border: 1px solid #c8d0d8; border-radius: .5rem; background: #fff; }
+    .dashboard-card { min-width: 0; margin: 0; border: 1px solid #c8d0d8; border-left: .35rem solid var(--card-accent); border-radius: .5rem; background: var(--card-fill); }
+    #summary-patient { --card-fill: #eaf2ff; --card-accent: #295c96; }
+    #summary-vitals { --card-fill: #e9f6ef; --card-accent: #2f6f4e; }
+    #summary-conditions { --card-fill: #f2edfc; --card-accent: #64488d; }
+    #summary-results { --card-fill: #fff5dc; --card-accent: #785510; }
+    #summary-allergies { --card-fill: #fff0e8; --card-accent: #8a4828; }
+    #summary-medications { --card-fill: #e9f7f8; --card-accent: #23656b; }
+    #summary-immunizations { --card-fill: #fbedf2; --card-accent: #87405d; }
     .dashboard-card > summary { cursor: pointer; list-style: none; padding: 1rem; }
     .dashboard-card > summary::-webkit-details-marker { display: none; }
     .dashboard-card > summary::after { content: "Select to open section"; display: block; margin-top: .5rem; color: #064f85; font-size: .9rem; }
     .dashboard-card[open] > summary::after { content: "Section information below"; }
     .section-controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; margin: 1rem 0; }
     #record.section-view .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
-    .card-title { display: block; font-size: 1.1rem; font-weight: 650; }
+    .card-title { display: block; color: var(--card-accent); font-size: 1.1rem; font-weight: 650; }
     .card-preview { display: block; margin-top: .5rem; overflow-wrap: anywhere; }
     .card-preview [role="listitem"] { display: block; margin-top: .2rem; }
     .card-preview [role="listitem"]::before { content: "•"; margin-right: .5rem; }
