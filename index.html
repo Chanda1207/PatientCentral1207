@@ -22,13 +22,15 @@
     .dashboard-card[open] > summary::after { content: "Select to show less"; }
     .card-title { display: block; font-size: 1.1rem; font-weight: 650; }
     .card-preview { display: block; margin-top: .5rem; overflow-wrap: anywhere; }
+    .card-preview [role="listitem"] { display: block; margin-top: .2rem; }
+    .card-preview [role="listitem"]::before { content: "•"; margin-right: .5rem; }
     .dashboard-card[open] .card-preview { display: none; }
     .card-content { padding: 0 1rem 1rem; }
     .card-content ul { margin: 0; padding-left: 1.2rem; }
+    .patient-facts { list-style: none; margin: 0; padding-left: 0 !important; }
+    .patient-facts li { margin-top: .5rem; }
+    .patient-facts strong, .patient-facts span { display: block; }
     .patient-name { display: block; margin-top: .4rem; font-size: 1.3rem; }
-    #summary-patient dl { display: grid; grid-template-columns: minmax(7rem, 1fr) 2fr; gap: .4rem 1rem; margin: 0; }
-    #summary-patient dt { font-weight: 650; }
-    #summary-patient dd { margin: 0; overflow-wrap: anywhere; }
     .unit-controls { display: flex; flex-wrap: wrap; gap: .75rem 1rem; margin-bottom: .75rem; }
     .unit-control { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
     button, textarea, select { font: inherit; }
@@ -73,19 +75,19 @@
           <summary>
             <span class="card-title">Patient</span>
             <strong id="patient-name" class="patient-name">Loading…</strong>
-            <span id="patient-preview" class="card-preview">Patient details</span>
+            <span id="patient-preview" class="card-preview" role="list">Patient details</span>
           </summary>
-          <dl class="card-content">
-            <dt>Gender</dt><dd id="patient-gender">Loading…</dd>
-            <dt>Date of birth</dt><dd id="patient-birth-date">Loading…</dd>
-            <dt>Age</dt><dd id="patient-age">Loading…</dd>
-          </dl>
+          <ul class="card-content patient-facts">
+            <li><strong>Gender</strong><span id="patient-gender">Loading…</span></li>
+            <li><strong>Date of birth</strong><span id="patient-birth-date">Loading…</span></li>
+            <li><strong>Age</strong><span id="patient-age">Loading…</span></li>
+          </ul>
         </details>
 
         <details class="dashboard-card" id="summary-vitals">
           <summary>
             <span class="card-title">Vitals</span>
-            <span id="vitals-preview" class="card-preview">Loading…</span>
+            <span id="vitals-preview" class="card-preview" role="list">Loading…</span>
           </summary>
           <div class="card-content">
             <div class="unit-controls">
@@ -111,7 +113,7 @@
         <details class="dashboard-card" id="summary-conditions">
           <summary>
             <span class="card-title">Conditions</span>
-            <span id="conditions-preview" class="card-preview">Loading…</span>
+            <span id="conditions-preview" class="card-preview" role="list">Loading…</span>
           </summary>
           <div class="card-content"><ul id="conditions-list"></ul></div>
         </details>
@@ -119,7 +121,7 @@
         <details class="dashboard-card" id="summary-results">
           <summary>
             <span class="card-title">Test results</span>
-            <span id="results-preview" class="card-preview">Loading…</span>
+            <span id="results-preview" class="card-preview" role="list">Loading…</span>
           </summary>
           <div class="card-content"><ul id="results-list"></ul></div>
         </details>
@@ -127,7 +129,7 @@
         <details class="dashboard-card" id="summary-allergies">
           <summary>
             <span class="card-title">Allergies</span>
-            <span id="allergies-preview" class="card-preview">Loading…</span>
+            <span id="allergies-preview" class="card-preview" role="list">Loading…</span>
           </summary>
           <div class="card-content"><ul id="allergies-list"></ul></div>
         </details>
@@ -135,7 +137,7 @@
         <details class="dashboard-card" id="summary-medications">
           <summary>
             <span class="card-title">Medications</span>
-            <span id="medications-preview" class="card-preview">Loading…</span>
+            <span id="medications-preview" class="card-preview" role="list">Loading…</span>
           </summary>
           <div class="card-content"><ul id="medications-list"></ul></div>
         </details>
@@ -143,7 +145,7 @@
         <details class="dashboard-card" id="summary-immunizations">
           <summary>
             <span class="card-title">Immunizations</span>
-            <span id="immunizations-preview" class="card-preview">Loading…</span>
+            <span id="immunizations-preview" class="card-preview" role="list">Loading…</span>
           </summary>
           <div class="card-content"><ul id="immunizations-list"></ul></div>
         </details>
@@ -257,7 +259,11 @@
       document.getElementById("patient-gender").textContent = gender;
       document.getElementById("patient-birth-date").textContent = birthDate;
       document.getElementById("patient-age").textContent = age;
-      document.getElementById("patient-preview").textContent = [gender, birthDate, age].join(" · ");
+      setCardPreview(document.getElementById("patient-preview"), [
+        "Gender: " + gender,
+        "Date of birth: " + birthDate,
+        "Age: " + age
+      ]);
       renderCardList("conditions-list", "conditions-preview", data.problems, function (item) { return codeText(item.code); });
       renderVitals();
       renderCardList("results-list", "results-preview", data.results.filter(function (item) { return !isVitalObservation(item); }), resultLine);
@@ -411,15 +417,26 @@
         var empty = document.createElement("li");
         empty.textContent = "None recorded";
         list.appendChild(empty);
-        preview.textContent = "None recorded";
+        setCardPreview(preview, ["None recorded"]);
         return;
       }
-      preview.textContent = lines.slice(0, 3).join(" · ")
-        + (lines.length > 3 ? " · +" + (lines.length - 3) + " more" : "");
+      var previewLines = lines.slice(0, 3);
+      if (lines.length > 3) previewLines.push("+" + (lines.length - 3) + " more");
+      setCardPreview(preview, previewLines);
       lines.forEach(function (line) {
         var li = document.createElement("li");
         li.textContent = line;
         list.appendChild(li);
+      });
+    }
+
+    function setCardPreview(preview, lines) {
+      preview.textContent = "";
+      lines.forEach(function (line) {
+        var item = document.createElement("span");
+        item.setAttribute("role", "listitem");
+        item.textContent = line;
+        preview.appendChild(item);
       });
     }
 
