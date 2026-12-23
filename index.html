@@ -122,7 +122,7 @@
       document.getElementById("identity").textContent = [
         formatName(patient),
         patient.gender || "gender not recorded",
-        patient.birthDate || "birth date not recorded",
+        formatBirthDate(patient.birthDate),
         formatAge(patient.birthDate)
       ].join(" · ");
       fillList("problems", data.problems, function (item) { return codeText(item.code); });
@@ -292,6 +292,12 @@
       if (name.text) return name.text;
       var given = Array.isArray(name.given) ? name.given.join(" ") : "";
       return (given + " " + (name.family || "")).trim() || "Name not recorded";
+    }
+
+    function formatBirthDate(birthDate) {
+      if (!birthDate) return "birth date not recorded";
+      var parts = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(birthDate);
+      return parts ? [parts[1], parts[2], parts[3]].filter(Boolean).join("-") : birthDate;
     }
 
     function formatAge(birthDate) {
