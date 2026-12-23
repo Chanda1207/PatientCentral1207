@@ -7,15 +7,39 @@
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; line-height: 1.45; padding: 0 1rem; }
+    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 68rem; line-height: 1.45; padding: 0 1rem; }
     section { margin-top: 1.5rem; }
     h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
-    ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
-    button, textarea { font: inherit; }
+    .summary-nav ul { display: flex; flex-wrap: wrap; gap: .5rem 1rem; list-style: none; margin: .5rem 0; padding: 0; }
+    .summary-nav a { color: #064f85; }
+    a:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid #123f67; outline-offset: 3px; }
+    [id^="summary-"] { scroll-margin-top: 1rem; }
+    .dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+    .dashboard-card { min-width: 0; margin: 0; border: 1px solid #c8d0d8; border-radius: .5rem; background: #fff; }
+    .dashboard-card > summary { cursor: pointer; list-style: none; padding: 1rem; }
+    .dashboard-card > summary::-webkit-details-marker { display: none; }
+    .dashboard-card > summary::after { content: "Select to see all"; display: block; margin-top: .5rem; color: #064f85; font-size: .9rem; }
+    .dashboard-card[open] > summary::after { content: "Select to show less"; }
+    .card-title { display: block; font-size: 1.1rem; font-weight: 650; }
+    .card-preview { display: block; margin-top: .5rem; overflow-wrap: anywhere; }
+    .dashboard-card[open] .card-preview { display: none; }
+    .card-content { padding: 0 1rem 1rem; }
+    .card-content ul { margin: 0; padding-left: 1.2rem; }
+    .patient-name { display: block; margin-top: .4rem; font-size: 1.3rem; }
+    #summary-patient dl { display: grid; grid-template-columns: minmax(7rem, 1fr) 2fr; gap: .4rem 1rem; margin: 0; }
+    #summary-patient dt { font-weight: 650; }
+    #summary-patient dd { margin: 0; overflow-wrap: anywhere; }
+    .unit-controls { display: flex; flex-wrap: wrap; gap: .75rem 1rem; margin-bottom: .75rem; }
+    .unit-control { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+    button, textarea, select { font: inherit; }
     textarea { width: 100%; min-height: 6rem; }
     .error { color: #8a1f1f; }
     .muted { color: #444; }
     #qr { display: none; margin-top: 0.75rem; }
+    @media (max-width: 680px) {
+      body { margin-top: 1rem; }
+      .dashboard-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -23,27 +47,107 @@
     <h1>My summary</h1>
 
     <section id="signed-out">
-      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
+      <p>Sign in to the selected SMART sandbox sample patient to view an International Patient Summary and create a SMART Health Link.</p>
       <ul>
-        <li><a href="./launch.html">Sign in</a></li>
+        <li><a href="./launch.html">Sign in as the selected sample patient</a></li>
+        <li><a href="./launch/launch.html">Choose a different sample patient</a></li>
         <li><a href="./health.html">Health check</a></li>
       </ul>
     </section>
 
     <section id="record" hidden>
-      <h2>Patient</h2>
-      <p id="identity"></p>
+      <nav class="summary-nav" aria-label="Health summary sections">
+        <ul>
+          <li><a href="#summary-patient">Patient</a></li>
+          <li><a href="#summary-vitals">Vitals</a></li>
+          <li><a href="#summary-conditions">Conditions</a></li>
+          <li><a href="#summary-results">Test results</a></li>
+          <li><a href="#summary-allergies">Allergies</a></li>
+          <li><a href="#summary-medications">Medications</a></li>
+          <li><a href="#summary-immunizations">Immunizations</a></li>
+        </ul>
+      </nav>
 
-      <h2>Problems</h2>
-      <ul id="problems"></ul>
-      <h2>Allergies</h2>
-      <ul id="allergies"></ul>
-      <h2>Medications</h2>
-      <ul id="medications"></ul>
-      <h2>Immunizations</h2>
-      <ul id="immunizations"></ul>
-      <h2>Results</h2>
-      <ul id="results"></ul>
+      <div class="dashboard-grid">
+        <details class="dashboard-card" id="summary-patient">
+          <summary>
+            <span class="card-title">Patient</span>
+            <strong id="patient-name" class="patient-name">Loading…</strong>
+            <span id="patient-preview" class="card-preview">Patient details</span>
+          </summary>
+          <dl class="card-content">
+            <dt>Gender</dt><dd id="patient-gender">Loading…</dd>
+            <dt>Date of birth</dt><dd id="patient-birth-date">Loading…</dd>
+            <dt>Age</dt><dd id="patient-age">Loading…</dd>
+          </dl>
+        </details>
+
+        <details class="dashboard-card" id="summary-vitals">
+          <summary>
+            <span class="card-title">Vitals</span>
+            <span id="vitals-preview" class="card-preview">Loading…</span>
+          </summary>
+          <div class="card-content">
+            <div class="unit-controls">
+              <div class="unit-control">
+                <label for="height-units">Height units</label>
+                <select id="height-units">
+                  <option value="cm">Centimeters</option>
+                  <option value="in">Inches</option>
+                </select>
+              </div>
+              <div class="unit-control">
+                <label for="weight-units">Weight units</label>
+                <select id="weight-units">
+                  <option value="kg">Kilograms</option>
+                  <option value="lb">Pounds</option>
+                </select>
+              </div>
+            </div>
+            <ul id="vitals-list"></ul>
+          </div>
+        </details>
+
+        <details class="dashboard-card" id="summary-conditions">
+          <summary>
+            <span class="card-title">Conditions</span>
+            <span id="conditions-preview" class="card-preview">Loading…</span>
+          </summary>
+          <div class="card-content"><ul id="conditions-list"></ul></div>
+        </details>
+
+        <details class="dashboard-card" id="summary-results">
+          <summary>
+            <span class="card-title">Test results</span>
+            <span id="results-preview" class="card-preview">Loading…</span>
+          </summary>
+          <div class="card-content"><ul id="results-list"></ul></div>
+        </details>
+
+        <details class="dashboard-card" id="summary-allergies">
+          <summary>
+            <span class="card-title">Allergies</span>
+            <span id="allergies-preview" class="card-preview">Loading…</span>
+          </summary>
+          <div class="card-content"><ul id="allergies-list"></ul></div>
+        </details>
+
+        <details class="dashboard-card" id="summary-medications">
+          <summary>
+            <span class="card-title">Medications</span>
+            <span id="medications-preview" class="card-preview">Loading…</span>
+          </summary>
+          <div class="card-content"><ul id="medications-list"></ul></div>
+        </details>
+
+        <details class="dashboard-card" id="summary-immunizations">
+          <summary>
+            <span class="card-title">Immunizations</span>
+            <span id="immunizations-preview" class="card-preview">Loading…</span>
+          </summary>
+          <div class="card-content"><ul id="immunizations-list"></ul></div>
+        </details>
+      </div>
 
       <section>
         <h2>SMART Health Link</h2>
@@ -63,6 +167,7 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
+    var vitalCodes = ["8302-2", "29463-7", "3141-9", "39156-5", "85354-9", "8480-6", "8462-4", "8867-4", "8310-5", "9279-1", "59408-5"];
 
     FHIR.oauth2.ready()
       .then(loadSummary)
@@ -80,6 +185,14 @@
     document.getElementById("share").addEventListener("click", function () {
       createHealthLink(summary).catch(function (error) {
         document.getElementById("share-status").textContent = error.message || String(error);
+      });
+    });
+    document.getElementById("height-units").addEventListener("change", renderVitals);
+    document.getElementById("weight-units").addEventListener("change", renderVitals);
+    document.querySelectorAll(".summary-nav a").forEach(function (link) {
+      link.addEventListener("click", function () {
+        var target = document.getElementById(link.hash.slice(1));
+        if (target && target.tagName === "DETAILS") target.open = true;
       });
     });
 
@@ -108,42 +221,197 @@
     }
 
     function search(client, type, patientId) {
-      return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=20")
+      var sort = type === "Observation" ? "&_sort=-date" : "";
+      return client.request(type + "?patient=" + encodeURIComponent(patientId) + sort + "&_count=20")
         .then(function (bundle) {
-          return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
+          return collectPages(client, bundle, []);
         })
         .catch(function () { return []; });
+    }
+
+    function collectPages(client, bundle, resources) {
+      var entries = bundle && Array.isArray(bundle.entry) ? bundle.entry : [];
+      resources = resources.concat(entries.map(function (entry) { return entry.resource; }).filter(Boolean));
+      var links = bundle && Array.isArray(bundle.link) ? bundle.link : [];
+      var next = links.filter(function (link) { return link.relation === "next"; })[0];
+      return next
+        ? client.request(next.url).then(function (nextBundle) { return collectPages(client, nextBundle, resources); })
+        : resources;
     }
 
     function showSummary(data) {
       document.getElementById("signed-out").hidden = true;
       document.getElementById("record").hidden = false;
       var patient = data.patient;
-      document.getElementById("identity").textContent = [
-        formatName(patient),
-        patient.gender || "gender not recorded",
-        formatBirthDate(patient.birthDate),
-        formatAge(patient.birthDate)
-      ].join(" · ");
-      fillList("problems", data.problems, function (item) { return codeText(item.code); });
-      fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
-      fillList("medications", data.medications, medicationName);
-      fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
-      fillList("results", data.results, resultLine);
+      var gender = patient.gender || "Not recorded";
+      var birthDate = formatBirthDate(patient.birthDate);
+      var age = formatAge(patient.birthDate);
+      document.getElementById("patient-name").textContent = formatName(patient);
+      document.getElementById("patient-gender").textContent = gender;
+      document.getElementById("patient-birth-date").textContent = birthDate;
+      document.getElementById("patient-age").textContent = age;
+      document.getElementById("patient-preview").textContent = [gender, birthDate, age].join(" · ");
+      renderCardList("conditions-list", "conditions-preview", data.problems, function (item) { return codeText(item.code); });
+      renderVitals();
+      renderCardList("results-list", "results-preview", data.results.filter(function (item) { return !isVitalObservation(item); }), resultLine);
+      renderCardList("allergies-list", "allergies-preview", data.allergies, function (item) { return codeText(item.code); });
+      renderCardList("medications-list", "medications-preview", data.medications, medicationName);
+      renderCardList("immunizations-list", "immunizations-preview", data.immunizations, function (item) { return codeText(item.vaccineCode); });
     }
 
-    function fillList(id, items, label) {
-      var list = document.getElementById(id);
+    function codingCodes(codeableConcept) {
+      var coding = codeableConcept && Array.isArray(codeableConcept.coding) ? codeableConcept.coding : [];
+      return coding.map(function (item) { return item.code; }).filter(Boolean);
+    }
+
+    function observationCodes(observation) {
+      return codingCodes(observation.code);
+    }
+
+    function isHeightObservation(observation) {
+      return observationCodes(observation).indexOf("8302-2") !== -1;
+    }
+
+    function isWeightObservation(observation) {
+      return observationCodes(observation).some(function (code) {
+        return code === "29463-7" || code === "3141-9";
+      });
+    }
+
+    function isVitalObservation(observation) {
+      var categories = Array.isArray(observation.category) ? observation.category : [];
+      var hasVitalCategory = categories.some(function (category) {
+        return codingCodes(category).indexOf("vital-signs") !== -1;
+      });
+      if (hasVitalCategory || observationCodes(observation).some(function (code) { return vitalCodes.indexOf(code) !== -1; })) {
+        return true;
+      }
+      var components = Array.isArray(observation.component) ? observation.component : [];
+      return components.some(function (component) {
+        return codingCodes(component.code).some(function (code) { return vitalCodes.indexOf(code) !== -1; });
+      });
+    }
+
+    function heightText(quantity, displayUnit) {
+      if (!quantity || quantity.value === undefined || quantity.value === null || !Number.isFinite(Number(quantity.value))) {
+        return "Not recorded";
+      }
+
+      var value = Number(quantity.value);
+      var unit = String(quantity.code || quantity.unit || "").trim().toLowerCase();
+      var centimeters;
+      if (["cm", "centimeter", "centimeters", "centimetre", "centimetres"].indexOf(unit) !== -1) {
+        centimeters = value;
+      } else if (["m", "meter", "meters", "metre", "metres"].indexOf(unit) !== -1) {
+        centimeters = value * 100;
+      } else if (["in", "[in_i]", "inch", "inches"].indexOf(unit) !== -1) {
+        centimeters = value * 2.54;
+      } else if (["ft", "[ft_i]", "foot", "feet"].indexOf(unit) !== -1) {
+        centimeters = value * 30.48;
+      } else {
+        return String(quantity.value) + (quantity.unit ? " " + quantity.unit : "");
+      }
+
+      var converted = displayUnit === "in" ? centimeters / 2.54 : centimeters;
+      var rounded = Math.round(converted * 10) / 10;
+      return rounded + (displayUnit === "in" ? " in" : " cm");
+    }
+
+    function renderVitals() {
+      if (!summary) return;
+      var heightUnit = document.getElementById("height-units").value;
+      var weightUnit = document.getElementById("weight-units").value;
+      var observations = summary.results.filter(isVitalObservation);
+      renderCardList("vitals-list", "vitals-preview", observations, function (observation) {
+        return vitalLine(observation, heightUnit, weightUnit);
+      });
+    }
+
+    function vitalLine(observation, heightUnit, weightUnit) {
+      var name = codeText(observation.code) || "Vital";
+      var components = Array.isArray(observation.component) ? observation.component : [];
+      var value;
+      if (components.length) {
+        value = components.map(function (component) {
+          var componentName = codeText(component.code) || name;
+          var componentCodes = codingCodes(component.code);
+          var componentValue = "";
+          if (componentCodes.indexOf("8302-2") !== -1) {
+            componentValue = heightText(component.valueQuantity, heightUnit);
+          } else if (componentCodes.indexOf("29463-7") !== -1 || componentCodes.indexOf("3141-9") !== -1) {
+            componentValue = weightText(component.valueQuantity, weightUnit);
+          } else if (component.valueQuantity) {
+            componentValue = quantityText(component.valueQuantity);
+          } else {
+            componentValue = component.valueString || "";
+          }
+          return componentName + (componentValue ? ": " + componentValue : "");
+        }).filter(Boolean).join("; ");
+      } else if (isHeightObservation(observation)) {
+        value = heightText(observation.valueQuantity, heightUnit);
+      } else if (isWeightObservation(observation)) {
+        value = weightText(observation.valueQuantity, weightUnit);
+      } else {
+        value = observationValue(observation);
+      }
+      return name + (value ? ": " + value : "");
+    }
+
+    function weightText(quantity, displayUnit) {
+      if (!quantity || quantity.value === undefined || quantity.value === null || !Number.isFinite(Number(quantity.value))) {
+        return "Not recorded";
+      }
+
+      var value = Number(quantity.value);
+      var unit = String(quantity.code || quantity.unit || "").trim().toLowerCase();
+      var kilograms;
+      if (["kg", "kilogram", "kilograms"].indexOf(unit) !== -1) {
+        kilograms = value;
+      } else if (["g", "gram", "grams"].indexOf(unit) !== -1) {
+        kilograms = value / 1000;
+      } else if (["[lb_av]", "lb", "lbs", "pound", "pounds"].indexOf(unit) !== -1) {
+        kilograms = value * 0.45359237;
+      } else if (["[oz_av]", "oz", "ounce", "ounces"].indexOf(unit) !== -1) {
+        kilograms = value * 0.028349523125;
+      } else {
+        return String(quantity.value) + (quantity.unit ? " " + quantity.unit : "");
+      }
+
+      var converted = displayUnit === "lb" ? kilograms / 0.45359237 : kilograms;
+      var rounded = Math.round(converted * 10) / 10;
+      return rounded + (displayUnit === "lb" ? " lb" : " kg");
+    }
+
+    function observationValue(observation) {
+      if (observation.valueQuantity) return quantityText(observation.valueQuantity);
+      if (observation.valueString) return observation.valueString;
+      if (observation.valueCodeableConcept) return codeText(observation.valueCodeableConcept);
+      return "";
+    }
+
+    function quantityText(quantity) {
+      if (!quantity || quantity.value === undefined || quantity.value === null) return "";
+      var unit = quantity.unit || quantity.code || "";
+      return String(quantity.value) + (unit ? " " + unit : "");
+    }
+
+    function renderCardList(listId, previewId, items, label) {
+      var list = document.getElementById(listId);
+      var preview = document.getElementById(previewId);
+      var lines = items.map(label).filter(Boolean);
       list.textContent = "";
-      if (!items.length) {
+      if (!lines.length) {
         var empty = document.createElement("li");
         empty.textContent = "None recorded";
         list.appendChild(empty);
+        preview.textContent = "None recorded";
         return;
       }
-      items.forEach(function (item) {
+      preview.textContent = lines.slice(0, 3).join(" · ")
+        + (lines.length > 3 ? " · +" + (lines.length - 3) + " more" : "");
+      lines.forEach(function (line) {
         var li = document.createElement("li");
-        li.textContent = label(item) || "Unnamed";
+        li.textContent = line;
         list.appendChild(li);
       });
     }
@@ -277,12 +545,8 @@
 
     function resultLine(resource) {
       var name = codeText(resource.code) || "Result";
-      var quantity = resource.valueQuantity;
-      if (quantity && quantity.value != null) {
-        return name + ": " + quantity.value + (quantity.unit ? " " + quantity.unit : "");
-      }
-      if (resource.valueString) return name + ": " + resource.valueString;
-      return name;
+      var value = observationValue(resource);
+      return name + (value ? ": " + value : "");
     }
 
     function formatName(patient) {
