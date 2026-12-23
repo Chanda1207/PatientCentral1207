@@ -27,6 +27,13 @@
     .dashboard-card[open] .card-preview { display: none; }
     .card-content { padding: 0 1rem 1rem; }
     .card-content ul { margin: 0; padding-left: 1.2rem; }
+    .dated-groups { list-style: none; padding-left: 0 !important; }
+    .dated-groups > li + li { margin-top: .75rem; }
+    .dated-groups > li > ul { margin-top: .25rem; }
+    .card-preview .date-preview-group { margin-top: .35rem; }
+    .card-preview .date-preview-group > strong { display: block; }
+    .card-preview .date-preview-group > [role="list"] { display: block; margin-left: .75rem; }
+    .card-preview > .date-preview-group[role="listitem"]::before { content: ""; margin: 0; }
     .patient-facts { list-style: none; margin: 0; padding-left: 0 !important; }
     .patient-facts li { margin-top: .5rem; }
     .patient-facts strong, .patient-facts span { display: block; }
@@ -107,7 +114,7 @@
                 </select>
               </div>
             </div>
-            <ul id="vitals-list"></ul>
+            <ul id="vitals-list" class="dated-groups"></ul>
           </div>
         </details>
 
@@ -124,7 +131,7 @@
             <span class="card-title">Test results</span>
             <span id="results-preview" class="card-preview" role="list">Loading…</span>
           </summary>
-          <div class="card-content"><ul id="results-list"></ul></div>
+          <div class="card-content"><ul id="results-list" class="dated-groups"></ul></div>
         </details>
 
         <details class="dashboard-card" id="summary-allergies">
@@ -272,7 +279,7 @@
       ]);
       renderCardList("conditions-list", "conditions-preview", data.problems, function (item) { return codeText(item.code); });
       renderVitals();
-      renderCardList("results-list", "results-preview", data.results.filter(function (item) { return !isVitalObservation(item); }), resultLine);
+      renderDatedCardList("results-list", "results-preview", data.results.filter(function (item) { return !isVitalObservation(item); }), resultLine);
       renderCardList("allergies-list", "allergies-preview", data.allergies, function (item) { return codeText(item.code); });
       renderCardList("medications-list", "medications-preview", data.medications, medicationName);
       renderCardList("immunizations-list", "immunizations-preview", data.immunizations, function (item) { return codeText(item.vaccineCode); });
@@ -341,7 +348,7 @@
       var heightUnit = document.getElementById("height-units").value;
       var weightUnit = document.getElementById("weight-units").value;
       var observations = summary.results.filter(isVitalObservation);
-      renderCardList("vitals-list", "vitals-preview", observations, function (observation) {
+      renderDatedCardList("vitals-list", "vitals-preview", observations, function (observation) {
         return vitalLine(observation, heightUnit, weightUnit);
       });
     }
@@ -365,7 +372,7 @@
             if (systolicValue.unit) pressureValue = systolicValue.value + " " + systolicValue.unit + "/" + diastolicValue.value;
             if (diastolicValue.unit) pressureValue += " " + diastolicValue.unit;
           }
-          return datedObservationLine(observation, name + ": " + pressureValue);
+          return name + ": " + pressureValue;
         }
       }
       if (components.length) {
@@ -394,10 +401,10 @@
       } else {
         value = observationValue(observation);
       }
-      return datedObservationLine(observation, name + (value ? ": " + value : ""));
+      return name + (value ? ": " + value : "");
     }
 
-    function datedObservationLine(observation, line) {
+    function observationDate(observation) {
       var period = observation.effectivePeriod || {};
       var timing = observation.effectiveTiming || {};
       var event = Array.isArray(timing.event) ? timing.event[0] : "";
@@ -408,21 +415,21 @@
         || event
         || observation.issued
         || "";
-      var date = formatObservationDate(dateValue);
-      return date ? line + " (" + date + ")" : line;
-    }
-
-    function formatObservationDate(value) {
-      var parts = String(value).match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)/);
-      if (!parts) return "";
-      if (!parts[2]) return parts[1];
+      var parts = String(dateValue).match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/);
+      if (!parts) return { key: "", label: "Date not recorded" };
+      if (!parts[2]) return { key: parts[1], label: parts[1] };
 
       var month = Number(parts[2]);
       var day = parts[3] ? Number(parts[3]) : 0;
       var monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      if (month < 1 || month > 12 || (parts[3] && (day < 1 || day > 31))) return "";
+      if (month < 1 || month > 12 || (parts[3] && (day < 1 || day > 31))) {
+        return { key: "", label: "Date not recorded" };
+      }
 
-      return monthNames[month - 1] + (day ? " " + day + ", " : " ") + parts[1];
+      return {
+        key: parts[0],
+        label: monthNames[month - 1] + (day ? " " + day + ", " : " ") + parts[1]
+      };
     }
 
     function vitalDisplayName(codeableConcept) {
@@ -562,6 +569,97 @@
         li.textContent = line;
         list.appendChild(li);
       });
+    }
+
+    function renderDatedCardList(listId, previewId, items, label) {
+      var list = document.getElementById(listId);
+      var preview = document.getElementById(previewId);
+      var rows = items.map(function (item, index) {
+        var date = observationDate(item);
+        return { key: date.key, date: date.label, text: label(item), index: index };
+      }).filter(function (row) { return Boolean(row.text); });
+      list.textContent = "";
+
+      if (!rows.length) {
+        var empty = document.createElement("li");
+        empty.textContent = "None recorded";
+        list.appendChild(empty);
+        setCardPreview(preview, ["None recorded"]);
+        return;
+      }
+
+      rows.sort(function (a, b) {
+        if (a.key === b.key) return a.index - b.index;
+        if (!a.key) return 1;
+        if (!b.key) return -1;
+        return a.key < b.key ? 1 : -1;
+      });
+
+      var groups = [];
+      rows.forEach(function (row) {
+        var group = groups[groups.length - 1];
+        if (!group || group.key !== row.key) {
+          group = { key: row.key, date: row.date, rows: [] };
+          groups.push(group);
+        }
+        group.rows.push(row);
+      });
+
+      groups.forEach(function (group) {
+        var groupItem = document.createElement("li");
+        var heading = document.createElement("strong");
+        var groupList = document.createElement("ul");
+        heading.textContent = group.date;
+        group.rows.forEach(function (row) {
+          var item = document.createElement("li");
+          item.textContent = row.text;
+          groupList.appendChild(item);
+        });
+        groupItem.appendChild(heading);
+        groupItem.appendChild(groupList);
+        list.appendChild(groupItem);
+      });
+
+      setDatedCardPreview(preview, rows);
+    }
+
+    function setDatedCardPreview(preview, rows) {
+      preview.textContent = "";
+      var previewGroups = [];
+      rows.slice(0, 3).forEach(function (row) {
+        var group = previewGroups[previewGroups.length - 1];
+        if (!group || group.key !== row.key) {
+          group = { key: row.key, date: row.date, rows: [] };
+          previewGroups.push(group);
+        }
+        group.rows.push(row);
+      });
+
+      previewGroups.forEach(function (group) {
+        var groupItem = document.createElement("span");
+        var heading = document.createElement("strong");
+        var groupRows = document.createElement("span");
+        groupItem.className = "date-preview-group";
+        groupItem.setAttribute("role", "listitem");
+        groupRows.setAttribute("role", "list");
+        heading.textContent = group.date;
+        group.rows.forEach(function (row) {
+          var item = document.createElement("span");
+          item.setAttribute("role", "listitem");
+          item.textContent = row.text;
+          groupRows.appendChild(item);
+        });
+        groupItem.appendChild(heading);
+        groupItem.appendChild(groupRows);
+        preview.appendChild(groupItem);
+      });
+
+      if (rows.length > 3) {
+        var more = document.createElement("span");
+        more.setAttribute("role", "listitem");
+        more.textContent = "+" + (rows.length - 3) + " more";
+        preview.appendChild(more);
+      }
     }
 
     function setCardPreview(preview, lines) {
@@ -706,7 +804,7 @@
       var value = resource.valueQuantity
         ? conciseQuantityText(resource.valueQuantity)
         : observationValue(resource);
-      return datedObservationLine(resource, name + (value ? ": " + value : ""));
+      return name + (value ? ": " + value : "");
     }
 
     function conciseQuantityText(quantity) {
