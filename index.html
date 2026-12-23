@@ -386,7 +386,9 @@
           } else if (componentCode === "29463-7" || componentCode === "3141-9") {
             componentValue = weightText(component.valueQuantity, weightUnit);
           } else if (component.valueQuantity) {
-            componentValue = formatVitalQuantity(component.valueQuantity, componentCode);
+            componentValue = isPainSeverity(component.code)
+              ? conciseQuantityText(component.valueQuantity, 0)
+              : formatVitalQuantity(component.valueQuantity, componentCode);
           } else {
             componentValue = component.valueString || "";
           }
@@ -397,7 +399,9 @@
       } else if (code === "29463-7" || code === "3141-9") {
         value = weightText(observation.valueQuantity, weightUnit);
       } else if (observation.valueQuantity) {
-        value = formatVitalQuantity(observation.valueQuantity, code);
+        value = isPainSeverity(observation.code)
+          ? conciseQuantityText(observation.valueQuantity, 0)
+          : formatVitalQuantity(observation.valueQuantity, code);
       } else {
         value = observationValue(observation);
       }
@@ -476,6 +480,14 @@
         if (names[codes[index]]) return names[codes[index]];
       }
       return codeText(codeableConcept);
+    }
+
+    function isPainSeverity(codeableConcept) {
+      if (!codeableConcept) return false;
+      var coding = Array.isArray(codeableConcept.coding) ? codeableConcept.coding : [];
+      var labels = [codeableConcept.text].concat(coding.map(function (item) { return item.display; })).filter(Boolean).join(" ");
+      return codingCodes(codeableConcept).indexOf("72514-3") !== -1
+        || /\bpain\s+(?:severity|score)\b/i.test(labels);
     }
 
     function componentForCode(components, code) {
@@ -563,6 +575,7 @@
 
     function observationValue(observation) {
       if (observation.valueQuantity) return quantityText(observation.valueQuantity);
+      if (observation.valueInteger !== undefined && observation.valueInteger !== null) return String(observation.valueInteger);
       if (observation.valueString) return observation.valueString;
       if (observation.valueCodeableConcept) return codeText(observation.valueCodeableConcept);
       return "";
@@ -826,18 +839,26 @@
 
     function resultLine(resource) {
       var name = codeText(resource.code) || "Result";
+      var painSeverity = isPainSeverity(resource.code);
       var value = resource.valueQuantity
-        ? conciseQuantityText(resource.valueQuantity)
+        ? conciseQuantityText(resource.valueQuantity, painSeverity ? 0 : 2)
         : observationValue(resource);
+      if (painSeverity && !resource.valueQuantity && value) {
+        var numericValue = String(value).match(/^([+-]?(?:\d+\.?\d*|\.\d+))(.*)$/);
+        if (numericValue && Number.isFinite(Number(numericValue[1]))) {
+          value = String(Math.round(Number(numericValue[1]))) + numericValue[2];
+        }
+      }
       return cleanClinicalText(name + (value ? ": " + value : ""));
     }
 
-    function conciseQuantityText(quantity) {
+    function conciseQuantityText(quantity, maxFractionDigits) {
       if (!quantity || quantity.value === undefined || quantity.value === null || String(quantity.value).trim() === "") {
         return "";
       }
       var numericValue = Number(quantity.value);
-      var value = Number.isFinite(numericValue) ? String(Number(numericValue.toFixed(2))) : String(quantity.value);
+      var fractionDigits = maxFractionDigits === undefined ? 2 : maxFractionDigits;
+      var value = Number.isFinite(numericValue) ? String(Number(numericValue.toFixed(fractionDigits))) : String(quantity.value);
       var unit = quantity.unit || quantity.code || "";
       return value + (unit ? " " + unit : "");
     }
