@@ -193,9 +193,10 @@
       });
     });
     document.getElementById("vitals-list").addEventListener("change", function (event) {
-      if (event.target.id === "height-units") {
+      var type = event.target.getAttribute("data-unit-type");
+      if (type === "height") {
         heightDisplayUnit = event.target.value;
-      } else if (event.target.id === "weight-units") {
+      } else if (type === "weight") {
         weightDisplayUnit = event.target.value;
       } else {
         return;
@@ -645,7 +646,6 @@
         group.rows.push(row);
       });
 
-      var controlsAdded = { height: false, weight: false };
       groups.forEach(function (group) {
         var groupItem = document.createElement("li");
         var heading = document.createElement("strong");
@@ -654,9 +654,8 @@
         group.rows.forEach(function (row) {
           var item = document.createElement("li");
           item.textContent = row.text;
-          if (row.unitControl && !controlsAdded[row.unitControl]) {
+          if (row.unitControl) {
             item.appendChild(createUnitSelector(row.unitControl));
-            controlsAdded[row.unitControl] = true;
           }
           groupList.appendChild(item);
         });
@@ -675,8 +674,8 @@
         ? [["cm", "Centimeters"], ["in", "Inches"]]
         : [["kg", "Kilograms"], ["lb", "Pounds"]];
       wrapper.className = "inline-unit-control";
-      select.id = type + "-units";
-      select.setAttribute("aria-label", type === "height" ? "Height units" : "Weight units");
+      select.setAttribute("data-unit-type", type);
+      select.setAttribute("aria-label", type === "height" ? "Select height units" : "Select weight units");
       options.forEach(function (option) {
         var element = document.createElement("option");
         element.value = option[0];
