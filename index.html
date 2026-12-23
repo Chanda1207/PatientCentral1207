@@ -347,33 +347,133 @@
     }
 
     function vitalLine(observation, heightUnit, weightUnit) {
-      var name = codeText(observation.code) || "Vital";
+      var codes = observationCodes(observation);
+      var code = codes.filter(function (item) { return vitalCodes.indexOf(item) !== -1; })[0] || "";
+      var name = vitalDisplayName(observation.code) || "Vital";
       var components = Array.isArray(observation.component) ? observation.component : [];
       var value;
+      if (code === "85354-9") {
+        var systolic = componentForCode(components, "8480-6");
+        var diastolic = componentForCode(components, "8462-4");
+        if (systolic && diastolic) {
+          var systolicValue = vitalMeasurement(systolic.valueQuantity, "8480-6");
+          var diastolicValue = vitalMeasurement(diastolic.valueQuantity, "8462-4");
+          var pressureValue = systolicValue.value + "/" + diastolicValue.value;
+          if (systolicValue.unit && systolicValue.unit === diastolicValue.unit) {
+            pressureValue += " " + systolicValue.unit;
+          } else {
+            if (systolicValue.unit) pressureValue = systolicValue.value + " " + systolicValue.unit + "/" + diastolicValue.value;
+            if (diastolicValue.unit) pressureValue += " " + diastolicValue.unit;
+          }
+          return name + ": " + pressureValue;
+        }
+      }
       if (components.length) {
         value = components.map(function (component) {
-          var componentName = codeText(component.code) || name;
           var componentCodes = codingCodes(component.code);
+          var componentCode = componentCodes.filter(function (item) { return vitalCodes.indexOf(item) !== -1; })[0] || "";
+          var componentName = vitalDisplayName(component.code) || name;
           var componentValue = "";
-          if (componentCodes.indexOf("8302-2") !== -1) {
+          if (componentCode === "8302-2") {
             componentValue = heightText(component.valueQuantity, heightUnit);
-          } else if (componentCodes.indexOf("29463-7") !== -1 || componentCodes.indexOf("3141-9") !== -1) {
+          } else if (componentCode === "29463-7" || componentCode === "3141-9") {
             componentValue = weightText(component.valueQuantity, weightUnit);
           } else if (component.valueQuantity) {
-            componentValue = quantityText(component.valueQuantity);
+            componentValue = formatVitalQuantity(component.valueQuantity, componentCode);
           } else {
             componentValue = component.valueString || "";
           }
           return componentName + (componentValue ? ": " + componentValue : "");
         }).filter(Boolean).join("; ");
-      } else if (isHeightObservation(observation)) {
+      } else if (code === "8302-2") {
         value = heightText(observation.valueQuantity, heightUnit);
-      } else if (isWeightObservation(observation)) {
+      } else if (code === "29463-7" || code === "3141-9") {
         value = weightText(observation.valueQuantity, weightUnit);
+      } else if (observation.valueQuantity) {
+        value = formatVitalQuantity(observation.valueQuantity, code);
       } else {
         value = observationValue(observation);
       }
       return name + (value ? ": " + value : "");
+    }
+
+    function vitalDisplayName(codeableConcept) {
+      var names = {
+        "8302-2": "Height",
+        "29463-7": "Weight",
+        "3141-9": "Weight",
+        "39156-5": "BMI",
+        "85354-9": "Blood pressure",
+        "8480-6": "Systolic",
+        "8462-4": "Diastolic",
+        "8867-4": "Heart rate",
+        "8310-5": "Temperature",
+        "9279-1": "Respiratory rate",
+        "59408-5": "Oxygen saturation"
+      };
+      var codes = codingCodes(codeableConcept);
+      for (var index = 0; index < codes.length; index += 1) {
+        if (names[codes[index]]) return names[codes[index]];
+      }
+      return codeText(codeableConcept);
+    }
+
+    function componentForCode(components, code) {
+      return components.filter(function (component) {
+        return codingCodes(component.code).indexOf(code) !== -1;
+      })[0];
+    }
+
+    function formatVitalQuantity(quantity, code) {
+      var measurement = vitalMeasurement(quantity, code);
+      return measurement.value + (measurement.unit ? " " + measurement.unit : "");
+    }
+
+    function vitalMeasurement(quantity, code) {
+      if (!quantity || quantity.value === undefined || quantity.value === null || String(quantity.value).trim() === "") {
+        return { value: "Not recorded", unit: "" };
+      }
+
+      var value = Number(quantity.value);
+      if (!Number.isFinite(value)) return { value: String(quantity.value), unit: quantity.unit || quantity.code || "" };
+
+      var sourceUnit = String(quantity.code || quantity.unit || "").trim();
+      var normalizedUnit = sourceUnit.toLowerCase().replace(/\s+/g, "");
+      var unit = sourceUnit;
+      var decimals = null;
+
+      if (code === "8480-6" || code === "8462-4") {
+        decimals = 0;
+        if (["kpa", "kilopascal", "kilopascals"].indexOf(normalizedUnit) !== -1) {
+          value *= 7.50062;
+          unit = "mmHg";
+        } else if (!normalizedUnit || ["mm[hg]", "mmhg"].indexOf(normalizedUnit) !== -1) {
+          unit = "mmHg";
+        }
+      } else if (code === "8867-4") {
+        decimals = 0;
+        if (!normalizedUnit || ["/min", "1/min", "beats/min", "beats/minute", "{beats}/min"].indexOf(normalizedUnit) !== -1) {
+          unit = "bpm";
+        }
+      } else if (code === "9279-1") {
+        decimals = 0;
+        if (!normalizedUnit || ["/min", "1/min", "breaths/min", "breaths/minute", "{breaths}/min"].indexOf(normalizedUnit) !== -1) {
+          unit = "breaths/min";
+        }
+      } else if (code === "8310-5") {
+        if (["cel", "degc", "°c", "c"].indexOf(normalizedUnit) !== -1) unit = "°C";
+        else if (["[degf]", "degf", "°f", "f"].indexOf(normalizedUnit) !== -1) unit = "°F";
+        decimals = 1;
+      } else if (code === "59408-5") {
+        decimals = 0;
+        if (!normalizedUnit || ["%", "percent"].indexOf(normalizedUnit) !== -1) unit = "%";
+      } else if (code === "39156-5") {
+        if (!normalizedUnit || ["kg/m2", "kg/m^2", "kg/m²"].indexOf(normalizedUnit) !== -1) unit = "kg/m²";
+        decimals = 1;
+      }
+
+      var formattedValue = decimals === null ? String(quantity.value) : String(Number(value.toFixed(decimals)));
+      return { value: formattedValue, unit: unit };
     }
 
     function weightText(quantity, displayUnit) {
