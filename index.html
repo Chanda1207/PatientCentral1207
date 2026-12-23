@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Patient summary | SMART Patient App</title>
+  <title>Loading patient data | SMART Patient App</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
@@ -45,7 +45,8 @@
   </style>
 </head>
 <body>
-  <main>
+  <p id="loading">Loading the selected patient's summary…</p>
+  <main id="app" hidden>
     <h1 id="page-title">Patient summary</h1>
 
     <section id="signed-out">
@@ -163,8 +164,8 @@
       <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
 
-    <p id="error" class="error" hidden></p>
   </main>
+  <p id="error" class="error" hidden></p>
   <script>
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
@@ -176,8 +177,13 @@
     } else {
       FHIR.oauth2.ready()
         .then(loadSummary)
-        .then(showSummary)
+        .then(function (data) {
+          showSummary(data);
+          document.getElementById("loading").hidden = true;
+          document.getElementById("app").hidden = false;
+        })
         .catch(function (error) {
+          document.getElementById("loading").hidden = true;
           showError(error);
         });
     }
