@@ -357,12 +357,14 @@
         search(client, "MedicationRequest", id),
         search(client, "Immunization", id),
         search(client, "Observation", id),
-        search(client, "Encounter", id),
+        search(client, "Encounter", id, ["Encounter:participant", "Encounter:service-provider"]),
         search(client, "DiagnosticReport", id),
         search(client, "Procedure", id),
         search(client, "CarePlan", id),
         search(client, "Goal", id)
       ]).then(function (rows) {
+        var encounterResources = rows[6];
+        var linkedResources = encounterResources.filter(function (resource) { return resource.resourceType !== "Encounter"; });
         summary = {
           patient: rows[0],
           problems: rows[1],
@@ -370,7 +372,8 @@
           medications: rows[3],
           immunizations: rows[4],
           results: rows[5],
-          encounters: rows[6],
+          encounters: encounterResources.filter(function (resource) { return resource.resourceType === "Encounter"; }),
+          linkedResources: indexResourcesByReference(linkedResources),
           diagnosticReports: rows[7],
           procedures: rows[8],
           carePlans: rows[9],
@@ -380,9 +383,12 @@
       });
     }
 
-    function search(client, type, patientId) {
+    function search(client, type, patientId, includes) {
       var sort = type === "Observation" ? "&_sort=-date" : "";
-      return client.request(type + "?patient=" + encodeURIComponent(patientId) + sort + "&_count=20")
+      var includeParams = (includes || []).map(function (include) {
+        return "&_include=" + encodeURIComponent(include);
+      }).join("");
+      return client.request(type + "?patient=" + encodeURIComponent(patientId) + sort + "&_count=20" + includeParams)
         .then(function (bundle) {
           return collectPages(client, bundle, []);
         })
@@ -399,6 +405,16 @@
       return next
         ? client.request(next.url).then(function (nextBundle) { return collectPages(client, nextBundle, resources); })
         : resources;
+    }
+
+    function indexResourcesByReference(resources) {
+      var indexed = {};
+      resources.forEach(function (resource) {
+        if (resource.resourceType && resource.id) {
+          indexed[resource.resourceType + "/" + resource.id] = resource;
+        }
+      });
+      return indexed;
     }
 
     function showSummary(data) {
@@ -1048,8 +1064,41 @@
         || codeText(resource.serviceType)
         || (resource.class && resource.class.display)
         || "Visit";
+      var details = [];
+      var status = statusText(resource.status);
+      if (status) details.push("Status: " + status);
+      var providers = (Array.isArray(resource.participant) ? resource.participant : [])
+        .map(function (participant) { return referenceDisplay(participant.individual); })
+        .filter(Boolean);
+      var uniqueProviders = providers.filter(function (value, index) { return providers.indexOf(value) === index; });
+      if (uniqueProviders.length) details.push("Provider: " + uniqueProviders.join(", "));
+      var facility = referenceDisplay(resource.serviceProvider);
+      if (facility) details.push("Facility: " + facility);
       var reasons = (Array.isArray(resource.reasonCode) ? resource.reasonCode : []).map(codeText).filter(Boolean);
-      return resourceDetails([name, statusText(resource.status), reasons.join(", ")]);
+      if (reasons.length) details.push("Reason: " + reasons.join(", "));
+      return { text: name, details: details };
+    }
+
+    function referenceDisplay(reference) {
+      if (!reference) return "";
+      if (reference.display) return reference.display;
+      var path = String(reference.reference || "").replace(/\/_history\/[^/]+$/, "");
+      var segments = path.split("/");
+      var type = segments[segments.length - 2];
+      var id = segments[segments.length - 1];
+      var resource = summary.linkedResources[type + "/" + id];
+      if (!resource) return "Details unavailable";
+      if (type === "Organization") return resource.name || "Name not recorded";
+      if (type === "Practitioner") {
+        var names = Array.isArray(resource.name) ? resource.name : [];
+        var name = names.filter(function (item) { return item.use === "official"; })[0] || names[0];
+        if (!name) return "Name not recorded";
+        if (name.text) return name.text;
+        var given = Array.isArray(name.given) ? name.given.join(" ") : "";
+        var prefix = Array.isArray(name.prefix) ? name.prefix.join(" ") : "";
+        return [prefix, given, name.family || ""].filter(Boolean).join(" ") || "Name not recorded";
+      }
+      return "Details unavailable";
     }
 
     function diagnosticReportLine(resource) {
