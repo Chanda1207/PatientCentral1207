@@ -44,6 +44,7 @@
     .dated-groups { list-style: none; padding-left: 0 !important; }
     .dated-groups > li + li { margin-top: .75rem; }
     .dated-groups > li > ul { margin-top: .25rem; }
+    .record-details { margin-top: .25rem !important; }
     .card-preview .date-preview-group { margin-top: .35rem; }
     .card-preview .date-preview-group > strong { display: block; }
     .card-preview .date-preview-group > [role="list"] { display: block; margin-left: .75rem; }
@@ -772,10 +773,13 @@
       var preview = document.getElementById(previewId);
       var rows = items.map(function (item, index) {
         var date = resourceDate(item);
+        var display = label(item);
+        var row = typeof display === "string" ? { text: display, details: [] } : (display || {});
         return {
           key: date.key,
           date: date.label,
-          text: label(item),
+          text: row.text || "",
+          details: Array.isArray(row.details) ? row.details : [],
           unitControl: unitControlType ? unitControlType(item) : "",
           index: index
         };
@@ -814,7 +818,21 @@
         heading.textContent = group.date;
         group.rows.forEach(function (row) {
           var item = document.createElement("li");
-          item.textContent = row.text;
+          if (row.details.length) {
+            var title = document.createElement("strong");
+            var details = document.createElement("ul");
+            title.textContent = row.text;
+            details.className = "record-details";
+            row.details.forEach(function (detail) {
+              var detailItem = document.createElement("li");
+              detailItem.textContent = detail;
+              details.appendChild(detailItem);
+            });
+            item.appendChild(title);
+            item.appendChild(details);
+          } else {
+            item.textContent = row.text;
+          }
           if (row.unitControl) {
             item.appendChild(createUnitSelector(row.unitControl));
           }
@@ -1035,15 +1053,22 @@
     }
 
     function diagnosticReportLine(resource) {
-      var details = [codeText(resource.code) || "Diagnostic report", statusText(resource.status), resource.conclusion || ""];
+      var details = [];
+      if (resource.status) details.push("Status: " + statusText(resource.status));
+      if (resource.conclusion) details.push("Conclusion: " + resource.conclusion);
       var results = (Array.isArray(resource.result) ? resource.result : []).map(function (reference) {
         var path = String(reference.reference || "").replace(/\/_history\/[^/]+$/, "");
         var id = path.split("/").pop();
         var observation = summary.results.filter(function (item) { return item.id === id; })[0];
         return observation ? resultLine(observation) : (reference.display || "");
       }).filter(Boolean);
-      if (results.length) details.push("Reported results: " + results.join("; "));
-      return resourceDetails(details);
+      results.forEach(function (result) {
+        details.push("Result: " + result);
+      });
+      return {
+        text: codeText(resource.code) || "Diagnostic report",
+        details: details
+      };
     }
 
     function procedureLine(resource) {
