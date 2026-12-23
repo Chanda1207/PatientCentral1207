@@ -38,8 +38,8 @@
     .patient-facts li { margin-top: .5rem; }
     .patient-facts strong, .patient-facts span { display: block; }
     .patient-name { display: block; margin-top: .4rem; font-size: 1.3rem; }
-    .unit-controls { display: flex; flex-wrap: wrap; gap: .75rem 1rem; margin-bottom: .75rem; }
-    .unit-control { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+    .inline-unit-control { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-left: .5rem; }
+    .inline-unit-control label { font-size: .9rem; }
     button, textarea, select { font: inherit; }
     textarea { width: 100%; min-height: 6rem; }
     .error { color: #8a1f1f; }
@@ -98,22 +98,6 @@
             <span id="vitals-preview" class="card-preview" role="list">Loading…</span>
           </summary>
           <div class="card-content">
-            <div class="unit-controls">
-              <div class="unit-control">
-                <label for="height-units">Height units</label>
-                <select id="height-units">
-                  <option value="cm">Centimeters</option>
-                  <option value="in">Inches</option>
-                </select>
-              </div>
-              <div class="unit-control">
-                <label for="weight-units">Weight units</label>
-                <select id="weight-units">
-                  <option value="kg">Kilograms</option>
-                  <option value="lb">Pounds</option>
-                </select>
-              </div>
-            </div>
             <ul id="vitals-list" class="dated-groups"></ul>
           </div>
         </details>
@@ -177,6 +161,8 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
+    var heightDisplayUnit = "cm";
+    var weightDisplayUnit = "kg";
     var vitalCodes = ["8302-2", "29463-7", "3141-9", "39156-5", "85354-9", "8480-6", "8462-4", "8867-4", "8310-5", "9279-1", "59408-5"];
 
     if (!cameBackFromAuth) {
@@ -206,8 +192,16 @@
         document.getElementById("share-status").textContent = error.message || String(error);
       });
     });
-    document.getElementById("height-units").addEventListener("change", renderVitals);
-    document.getElementById("weight-units").addEventListener("change", renderVitals);
+    document.getElementById("vitals-list").addEventListener("change", function (event) {
+      if (event.target.id === "height-units") {
+        heightDisplayUnit = event.target.value;
+      } else if (event.target.id === "weight-units") {
+        weightDisplayUnit = event.target.value;
+      } else {
+        return;
+      }
+      renderVitals();
+    });
     document.querySelectorAll(".summary-nav a").forEach(function (link) {
       link.addEventListener("click", function () {
         var target = document.getElementById(link.hash.slice(1));
@@ -345,11 +339,13 @@
 
     function renderVitals() {
       if (!summary) return;
-      var heightUnit = document.getElementById("height-units").value;
-      var weightUnit = document.getElementById("weight-units").value;
       var observations = summary.results.filter(isVitalObservation);
       renderDatedCardList("vitals-list", "vitals-preview", observations, function (observation) {
-        return vitalLine(observation, heightUnit, weightUnit);
+        return vitalLine(observation, heightDisplayUnit, weightDisplayUnit);
+      }, function (observation) {
+        if (isHeightObservation(observation)) return "height";
+        if (isWeightObservation(observation)) return "weight";
+        return "";
       });
     }
 
@@ -609,12 +605,18 @@
       });
     }
 
-    function renderDatedCardList(listId, previewId, items, label) {
+    function renderDatedCardList(listId, previewId, items, label, unitControlType) {
       var list = document.getElementById(listId);
       var preview = document.getElementById(previewId);
       var rows = items.map(function (item, index) {
         var date = observationDate(item);
-        return { key: date.key, date: date.label, text: label(item), index: index };
+        return {
+          key: date.key,
+          date: date.label,
+          text: label(item),
+          unitControl: unitControlType ? unitControlType(item) : "",
+          index: index
+        };
       }).filter(function (row) { return Boolean(row.text); });
       list.textContent = "";
 
@@ -643,6 +645,7 @@
         group.rows.push(row);
       });
 
+      var controlsAdded = { height: false, weight: false };
       groups.forEach(function (group) {
         var groupItem = document.createElement("li");
         var heading = document.createElement("strong");
@@ -651,6 +654,10 @@
         group.rows.forEach(function (row) {
           var item = document.createElement("li");
           item.textContent = row.text;
+          if (row.unitControl && !controlsAdded[row.unitControl]) {
+            item.appendChild(createUnitSelector(row.unitControl));
+            controlsAdded[row.unitControl] = true;
+          }
           groupList.appendChild(item);
         });
         groupItem.appendChild(heading);
@@ -659,6 +666,26 @@
       });
 
       setDatedCardPreview(preview, rows);
+    }
+
+    function createUnitSelector(type) {
+      var wrapper = document.createElement("span");
+      var select = document.createElement("select");
+      var options = type === "height"
+        ? [["cm", "Centimeters"], ["in", "Inches"]]
+        : [["kg", "Kilograms"], ["lb", "Pounds"]];
+      wrapper.className = "inline-unit-control";
+      select.id = type + "-units";
+      select.setAttribute("aria-label", type === "height" ? "Height units" : "Weight units");
+      options.forEach(function (option) {
+        var element = document.createElement("option");
+        element.value = option[0];
+        element.textContent = option[1];
+        select.appendChild(element);
+      });
+      select.value = type === "height" ? heightDisplayUnit : weightDisplayUnit;
+      wrapper.appendChild(select);
+      return wrapper;
     }
 
     function setDatedCardPreview(preview, rows) {
