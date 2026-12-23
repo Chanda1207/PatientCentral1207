@@ -365,7 +365,7 @@
             if (systolicValue.unit) pressureValue = systolicValue.value + " " + systolicValue.unit + "/" + diastolicValue.value;
             if (diastolicValue.unit) pressureValue += " " + diastolicValue.unit;
           }
-          return name + ": " + pressureValue;
+          return datedObservationLine(observation, name + ": " + pressureValue);
         }
       }
       if (components.length) {
@@ -394,7 +394,35 @@
       } else {
         value = observationValue(observation);
       }
-      return name + (value ? ": " + value : "");
+      return datedObservationLine(observation, name + (value ? ": " + value : ""));
+    }
+
+    function datedObservationLine(observation, line) {
+      var period = observation.effectivePeriod || {};
+      var timing = observation.effectiveTiming || {};
+      var event = Array.isArray(timing.event) ? timing.event[0] : "";
+      var dateValue = observation.effectiveDateTime
+        || observation.effectiveInstant
+        || period.start
+        || period.end
+        || event
+        || observation.issued
+        || "";
+      var date = formatObservationDate(dateValue);
+      return date ? line + " (" + date + ")" : line;
+    }
+
+    function formatObservationDate(value) {
+      var parts = String(value).match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)/);
+      if (!parts) return "";
+      if (!parts[2]) return parts[1];
+
+      var month = Number(parts[2]);
+      var day = parts[3] ? Number(parts[3]) : 0;
+      var monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      if (month < 1 || month > 12 || (parts[3] && (day < 1 || day > 31))) return "";
+
+      return monthNames[month - 1] + (day ? " " + day + ", " : " ") + parts[1];
     }
 
     function vitalDisplayName(codeableConcept) {
@@ -678,7 +706,7 @@
       var value = resource.valueQuantity
         ? conciseQuantityText(resource.valueQuantity)
         : observationValue(resource);
-      return name + (value ? ": " + value : "");
+      return datedObservationLine(resource, name + (value ? ": " + value : ""));
     }
 
     function conciseQuantityText(quantity) {
