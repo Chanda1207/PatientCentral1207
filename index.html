@@ -372,7 +372,7 @@
             if (systolicValue.unit) pressureValue = systolicValue.value + " " + systolicValue.unit + "/" + diastolicValue.value;
             if (diastolicValue.unit) pressureValue += " " + diastolicValue.unit;
           }
-          return removeScoreWord(name + ": " + pressureValue);
+          return cleanClinicalText(name + ": " + pressureValue);
         }
       }
       if (components.length) {
@@ -401,13 +401,17 @@
       } else {
         value = observationValue(observation);
       }
-      return removeScoreWord(name + (value ? ": " + value : ""));
+      return cleanClinicalText(name + (value ? ": " + value : ""));
     }
 
-    function removeScoreWord(text) {
-      return String(text)
-        .replace(/\bscores?\b/gi, "")
-        .replace(/\(\s*\)|\[\s*\]/g, "")
+    function cleanClinicalText(text) {
+      var cleaned = String(text).replace(/\bscores?\b/gi, "");
+      var previous;
+      do {
+        previous = cleaned;
+        cleaned = cleaned.replace(/\(\s*\)|\[\s*\]|\{\s*\}/g, "");
+      } while (cleaned !== previous);
+      return cleaned
         .replace(/\s+([:;,])/g, "$1")
         .replace(/\s{2,}/g, " ")
         .replace(/^[\s:;,-]+|[\s:;,-]+$/g, "")
@@ -825,7 +829,7 @@
       var value = resource.valueQuantity
         ? conciseQuantityText(resource.valueQuantity)
         : observationValue(resource);
-      return removeScoreWord(name + (value ? ": " + value : ""));
+      return cleanClinicalText(name + (value ? ": " + value : ""));
     }
 
     function conciseQuantityText(quantity) {
