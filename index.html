@@ -575,8 +575,20 @@
 
     function resultLine(resource) {
       var name = codeText(resource.code) || "Result";
-      var value = observationValue(resource);
+      var value = resource.valueQuantity
+        ? conciseQuantityText(resource.valueQuantity)
+        : observationValue(resource);
       return name + (value ? ": " + value : "");
+    }
+
+    function conciseQuantityText(quantity) {
+      if (!quantity || quantity.value === undefined || quantity.value === null || String(quantity.value).trim() === "") {
+        return "";
+      }
+      var numericValue = Number(quantity.value);
+      var value = Number.isFinite(numericValue) ? String(Number(numericValue.toFixed(2))) : String(quantity.value);
+      var unit = quantity.unit || quantity.code || "";
+      return value + (unit ? " " + unit : "");
     }
 
     function formatName(patient) {
