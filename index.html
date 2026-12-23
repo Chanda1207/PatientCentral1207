@@ -169,12 +169,16 @@
     var summary = null;
     var vitalCodes = ["8302-2", "29463-7", "3141-9", "39156-5", "85354-9", "8480-6", "8462-4", "8867-4", "8310-5", "9279-1", "59408-5"];
 
-    FHIR.oauth2.ready()
-      .then(loadSummary)
-      .then(showSummary)
-      .catch(function (error) {
-        if (cameBackFromAuth) showError(error);
-      });
+    if (!cameBackFromAuth) {
+      location.replace("./launch.html");
+    } else {
+      FHIR.oauth2.ready()
+        .then(loadSummary)
+        .then(showSummary)
+        .catch(function (error) {
+          showError(error);
+        });
+    }
 
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
