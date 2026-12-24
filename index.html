@@ -28,6 +28,7 @@
     #summary-procedures { --card-fill: #eef4e4; --card-accent: #4c672c; }
     #summary-care-plans { --card-fill: #f1efff; --card-accent: #5d5295; }
     #summary-goals { --card-fill: #fff3e8; --card-accent: #875126; }
+    #summary-appointments { --card-fill: #eaf5fa; --card-accent: #235b77; }
     .dashboard-card > summary { cursor: pointer; list-style: none; padding: 1rem; }
     .dashboard-card > summary::-webkit-details-marker { display: none; }
     .dashboard-card > summary::after { content: "Select to open section"; display: block; margin-top: .5rem; color: #064f85; font-size: .9rem; }
@@ -91,6 +92,7 @@
           <li><a href="#summary-medications">Medications</a></li>
           <li><a href="#summary-immunizations">Immunizations</a></li>
           <li><a href="#summary-encounters">Visits</a></li>
+          <li><a href="#summary-appointments">Appointments</a></li>
           <li><a href="#summary-diagnostic-reports">Diagnostic reports</a></li>
           <li><a href="#summary-procedures">Procedures</a></li>
           <li><a href="#summary-care-plans">Care plans</a></li>
@@ -111,7 +113,7 @@
             <strong id="patient-name" class="patient-name">Loading…</strong>
             <span id="patient-preview" class="card-preview" role="list">Patient details</span>
           </summary>
-          <ul class="card-content patient-facts">
+          <ul id="patient-facts" class="card-content patient-facts">
             <li><strong>Gender</strong><span id="patient-gender">Loading…</span></li>
             <li><strong>Date of birth</strong><span id="patient-birth-date">Loading…</span></li>
             <li><strong>Age</strong><span id="patient-age">Loading…</span></li>
@@ -174,6 +176,14 @@
             <span id="encounters-preview" class="card-preview" role="list">Loading…</span>
           </summary>
           <div class="card-content"><ul id="encounters-list" class="dated-groups"></ul></div>
+        </details>
+
+        <details class="dashboard-card" id="summary-appointments">
+          <summary>
+            <span class="card-title">Appointments</span>
+            <span id="appointments-preview" class="card-preview" role="list">Loading…</span>
+          </summary>
+          <div class="card-content"><ul id="appointments-list" class="dated-groups"></ul></div>
         </details>
 
         <details class="dashboard-card" id="summary-diagnostic-reports">
@@ -361,10 +371,14 @@
         search(client, "DiagnosticReport", id),
         search(client, "Procedure", id),
         search(client, "CarePlan", id),
-        search(client, "Goal", id)
+        search(client, "Goal", id),
+        search(client, "Appointment", id, ["Appointment:actor"])
       ]).then(function (rows) {
         var encounterResources = rows[6];
-        var linkedResources = encounterResources.filter(function (resource) { return resource.resourceType !== "Encounter"; });
+        var appointmentResources = rows[11];
+        var linkedResources = encounterResources.concat(appointmentResources).filter(function (resource) {
+          return resource.resourceType !== "Encounter" && resource.resourceType !== "Appointment";
+        });
         summary = {
           patient: rows[0],
           problems: rows[1],
@@ -374,6 +388,7 @@
           results: rows[5],
           encounters: encounterResources.filter(function (resource) { return resource.resourceType === "Encounter"; }),
           linkedResources: indexResourcesByReference(linkedResources),
+          appointments: appointmentResources.filter(function (resource) { return resource.resourceType === "Appointment"; }),
           diagnosticReports: rows[7],
           procedures: rows[8],
           carePlans: rows[9],
@@ -431,6 +446,7 @@
       document.getElementById("patient-gender").textContent = gender;
       document.getElementById("patient-birth-date").textContent = birthDate;
       document.getElementById("patient-age").textContent = age;
+      renderAdditionalPatientFacts(patient);
       setCardPreview(document.getElementById("patient-preview"), [
         "Gender: " + gender,
         "Date of birth: " + birthDate,
@@ -443,10 +459,78 @@
       renderCardList("medications-list", "medications-preview", data.medications, medicationName);
       renderDatedCardList("immunizations-list", "immunizations-preview", data.immunizations, function (item) { return codeText(item.vaccineCode); });
       renderDatedCardList("encounters-list", "encounters-preview", data.encounters, encounterLine);
+      renderDatedCardList("appointments-list", "appointments-preview", data.appointments, appointmentLine, null, true);
       renderDatedCardList("diagnostic-reports-list", "diagnostic-reports-preview", data.diagnosticReports, diagnosticReportLine);
       renderDatedCardList("procedures-list", "procedures-preview", data.procedures, procedureLine);
       renderDatedCardList("care-plans-list", "care-plans-preview", data.carePlans, carePlanLine);
       renderDatedCardList("goals-list", "goals-preview", data.goals, goalLine);
+    }
+
+    function renderAdditionalPatientFacts(patient) {
+      var list = document.getElementById("patient-facts");
+      var addresses = Array.isArray(patient.address) ? patient.address : [];
+      addresses.forEach(function (address) {
+        var parts = (Array.isArray(address.line) ? address.line : []).concat([
+          address.city,
+          address.state,
+          address.postalCode,
+          address.country
+        ]).filter(Boolean);
+        var label = "Address" + (address.use ? " (" + address.use + ")" : "");
+        addPatientFact(list, label, parts.join(", "));
+      });
+
+      var telecom = Array.isArray(patient.telecom) ? patient.telecom : [];
+      telecom.forEach(function (contact) {
+        if (!contact.value) return;
+        var label = {
+          phone: "Phone",
+          email: "Email",
+          fax: "Fax",
+          url: "Website",
+          sms: "Text"
+        }[contact.system] || "Contact";
+        if (contact.use) label += " (" + contact.use + ")";
+        addPatientFact(list, label, contact.value);
+      });
+
+      var maritalStatus = codeText(patient.maritalStatus);
+      if (maritalStatus) addPatientFact(list, "Marital status", maritalStatus);
+
+      var languages = (Array.isArray(patient.communication) ? patient.communication : [])
+        .map(function (item) { return codeText(item.language); })
+        .filter(Boolean);
+      if (languages.length) {
+        addPatientFact(list, "Language", languages.filter(function (value, index) {
+          return languages.indexOf(value) === index;
+        }).join(", "));
+      }
+
+      var contacts = Array.isArray(patient.contact) ? patient.contact : [];
+      contacts.forEach(function (contact) {
+        var name = contact.name && (contact.name.text || [
+          Array.isArray(contact.name.given) ? contact.name.given.join(" ") : "",
+          contact.name.family || ""
+        ].filter(Boolean).join(" "));
+        var relationship = (Array.isArray(contact.relationship) ? contact.relationship : []).map(codeText).filter(Boolean);
+        var details = [name, relationship.join(", ")].filter(Boolean);
+        (Array.isArray(contact.telecom) ? contact.telecom : []).forEach(function (item) {
+          if (item.value) details.push(item.value);
+        });
+        addPatientFact(list, "Contact", details.join(" — "));
+      });
+    }
+
+    function addPatientFact(list, label, value) {
+      if (!value) return;
+      var item = document.createElement("li");
+      var heading = document.createElement("strong");
+      var detail = document.createElement("span");
+      heading.textContent = label;
+      detail.textContent = value;
+      item.appendChild(heading);
+      item.appendChild(detail);
+      list.appendChild(item);
     }
 
     function codingCodes(codeableConcept) {
@@ -597,6 +681,8 @@
       }).filter(Boolean);
       var values = [
         resource.occurrenceDateTime,
+        resource.start,
+        resource.end,
         resource.performedDateTime,
         resource.effectiveDateTime,
         resource.effectiveInstant,
@@ -784,7 +870,7 @@
       });
     }
 
-    function renderDatedCardList(listId, previewId, items, label, unitControlType) {
+    function renderDatedCardList(listId, previewId, items, label, unitControlType, upcomingFirst) {
       var list = document.getElementById(listId);
       var preview = document.getElementById(previewId);
       var rows = items.map(function (item, index) {
@@ -810,7 +896,19 @@
         return;
       }
 
+      var currentDate = new Date();
+      var todayKey = [
+        currentDate.getFullYear(),
+        String(currentDate.getMonth() + 1).padStart(2, "0"),
+        String(currentDate.getDate()).padStart(2, "0")
+      ].join("-");
       rows.sort(function (a, b) {
+        if (upcomingFirst) {
+          var aIsUpcoming = Boolean(a.key && a.key >= todayKey);
+          var bIsUpcoming = Boolean(b.key && b.key >= todayKey);
+          if (aIsUpcoming !== bIsUpcoming) return aIsUpcoming ? -1 : 1;
+          if (aIsUpcoming && bIsUpcoming && a.key !== b.key) return a.key < b.key ? -1 : 1;
+        }
         if (a.key === b.key) return a.index - b.index;
         if (!a.key) return 1;
         if (!b.key) return -1;
@@ -1079,12 +1177,71 @@
       return { text: name, details: details };
     }
 
+    function appointmentLine(resource) {
+      var serviceTypes = (Array.isArray(resource.serviceType) ? resource.serviceType : []).map(codeText).filter(Boolean);
+      var name = codeText(resource.appointmentType) || serviceTypes.join(", ") || "Appointment";
+      var details = [];
+      var status = statusText(resource.status);
+      if (status) details.push("Status: " + status);
+      var specialties = (Array.isArray(resource.specialty) ? resource.specialty : []).map(codeText).filter(Boolean);
+      if (specialties.length) details.push("Specialty: " + specialties.join(", "));
+      var time = appointmentTime(resource.start, resource.end);
+      if (time) details.push(time);
+      if (resource.description) details.push("Details: " + resource.description);
+
+      var providers = [];
+      var facilities = [];
+      var participants = Array.isArray(resource.participant) ? resource.participant : [];
+      participants.forEach(function (participant) {
+        var actor = participant.actor;
+        var type = referenceType(actor);
+        var name = referenceDisplay(actor);
+        if (!name) return;
+        if (type === "Practitioner") providers.push(name);
+        else if (type === "Organization") facilities.push(name);
+      });
+      providers = providers.filter(function (value, index) { return providers.indexOf(value) === index; });
+      facilities = facilities.filter(function (value, index) { return facilities.indexOf(value) === index; });
+      if (providers.length) details.push("Provider: " + providers.join(", "));
+      if (facilities.length) details.push("Facility: " + facilities.join(", "));
+
+      var reasons = (Array.isArray(resource.reasonCode) ? resource.reasonCode : []).map(codeText).filter(Boolean);
+      if (reasons.length) details.push("Reason: " + reasons.join(", "));
+      if (resource.comment) details.push("Note: " + resource.comment);
+      if (resource.patientInstruction) details.push("Instructions: " + resource.patientInstruction);
+      return { text: name, details: details };
+    }
+
+    function appointmentTime(start, end) {
+      if (!start || !/[T ]\d{2}:\d{2}/.test(String(start))) return "";
+      var startDate = new Date(start);
+      if (!Number.isFinite(startDate.getTime())) return "";
+      var options = { hour: "numeric", minute: "2-digit", timeZoneName: "short" };
+      var time = startDate.toLocaleTimeString(undefined, options);
+      if (end) {
+        var endDate = new Date(end);
+        if (Number.isFinite(endDate.getTime())) {
+          time += "–" + endDate.toLocaleTimeString(undefined, options);
+        }
+      }
+      return "Time: " + time;
+    }
+
+    function referenceType(reference) {
+      if (!reference) return "";
+      var type = reference.type ? String(reference.type) : "";
+      if (type) return type.split("/").pop();
+      var path = String(reference.reference || "").replace(/\/_history\/[^/]+$/, "");
+      var segments = path.split("/");
+      return segments[segments.length - 2] || "";
+    }
+
     function referenceDisplay(reference) {
       if (!reference) return "";
       if (reference.display) return reference.display;
       var path = String(reference.reference || "").replace(/\/_history\/[^/]+$/, "");
       var segments = path.split("/");
-      var type = segments[segments.length - 2];
+      var type = referenceType(reference);
       var id = segments[segments.length - 1];
       var resource = summary.linkedResources[type + "/" + id];
       if (!resource) return "Details unavailable";
