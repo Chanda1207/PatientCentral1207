@@ -1138,6 +1138,8 @@
         }).filter(Boolean);
       }
 
+      var vitalObservations = data.results.filter(isVitalObservation);
+      var testObservations = data.results.filter(function (item) { return !isVitalObservation(item); });
       var patientEntry = entriesByKey["Patient/" + data.patient.id];
       if (!patientEntry) throw new Error("The patient record is missing from the health link.");
       var timestamp = new Date().toISOString();
@@ -1154,8 +1156,10 @@
           section("Allergies and intolerances", "48765-2", entriesFor(data.allergies)),
           section("Medications", "10160-0", entriesFor(data.medications)),
           section("Immunizations", "11369-6", entriesFor(data.immunizations)),
-          section("Vitals", "8716-3", entriesFor(data.results.filter(isVitalObservation))),
-          section("Test results", "30954-2", entriesFor(data.results.filter(function (item) { return !isVitalObservation(item); }))),
+          section("Vitals", "8716-3", entriesFor(vitalObservations), observationNarrative(vitalObservations, function (item) {
+            return vitalLine(item, heightDisplayUnit, weightDisplayUnit);
+          })),
+          section("Test results", "30954-2", entriesFor(testObservations), observationNarrative(testObservations, resultLine)),
           section("Diagnostic reports", "", entriesFor(data.diagnosticReports)),
           section("Visits", "", entriesFor(data.encounters)),
           section("Appointments", "", entriesFor(data.appointments)),
@@ -1173,6 +1177,25 @@
         timestamp: timestamp,
         entry: entries
       };
+    }
+
+    function observationNarrative(observations, formatLine) {
+      var lines = observations.map(formatLine).filter(Boolean);
+      if (!lines.length) return null;
+      var items = lines.map(function (line) { return "<li>" + escapeXhtml(line) + "</li>"; }).join("");
+      return {
+        status: "additional",
+        div: '<div xmlns="http://www.w3.org/1999/xhtml"><p>Values are formatted for readability; the structured view retains source precision.</p><ul>' + items + "</ul></div>"
+      };
+    }
+
+    function escapeXhtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&apos;");
     }
 
     function bundleResourceKey(reference) {
@@ -1204,7 +1227,7 @@
       return { fullUrl: "urn:uuid:" + crypto.randomUUID(), resource: resource };
     }
 
-    function section(title, code, entries) {
+    function section(title, code, entries, narrative) {
       var sectionCode = code ? loinc(code, title) : {
         coding: [{
           system: "urn:smart-patient-app:health-record-section",
@@ -1214,6 +1237,7 @@
         text: title
       };
       var section = { title: title, code: sectionCode };
+      if (narrative) section.text = narrative;
       if (entries.length) {
         section.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
       } else {
