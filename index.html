@@ -601,6 +601,20 @@
         return "Not recorded";
       }
 
+      var measurements = heightMeasurements(quantity);
+      if (!measurements) {
+        return String(quantity.value) + (quantity.unit ? " " + quantity.unit : "");
+      }
+
+      var converted = displayUnit === "in" ? measurements.inches : measurements.centimeters;
+      var rounded = Math.round(converted * 10) / 10;
+      if (displayUnit === "in") {
+        return rounded + " in (" + feetAndInchesText(measurements.inches) + ")";
+      }
+      return rounded + " cm";
+    }
+
+    function heightMeasurements(quantity) {
       var value = Number(quantity.value);
       var unit = String(quantity.code || quantity.unit || "").trim().toLowerCase();
       var centimeters;
@@ -613,12 +627,19 @@
       } else if (["ft", "[ft_i]", "foot", "feet"].indexOf(unit) !== -1) {
         centimeters = value * 30.48;
       } else {
-        return String(quantity.value) + (quantity.unit ? " " + quantity.unit : "");
+        return null;
       }
+      return { centimeters: centimeters, inches: centimeters / 2.54 };
+    }
 
-      var converted = displayUnit === "in" ? centimeters / 2.54 : centimeters;
-      var rounded = Math.round(converted * 10) / 10;
-      return rounded + (displayUnit === "in" ? " in" : " cm");
+    function feetAndInchesText(totalInches) {
+      var feet = Math.floor(totalInches / 12);
+      var inches = Math.round((totalInches - feet * 12) * 10) / 10;
+      if (inches >= 12) {
+        feet += 1;
+        inches = 0;
+      }
+      return feet + " ft " + inches + " in";
     }
 
     function renderVitals() {
@@ -909,7 +930,14 @@
     }
 
     function heightBothText(quantity) {
-      return bothUnitText(heightText(quantity, "cm"), heightText(quantity, "in"));
+      if (!quantity || quantity.value === undefined || quantity.value === null || !Number.isFinite(Number(quantity.value))) {
+        return heightText(quantity, "cm");
+      }
+      var measurements = heightMeasurements(quantity);
+      if (!measurements) return heightText(quantity, "cm");
+      var centimeters = Math.round(measurements.centimeters * 10) / 10;
+      var inches = Math.round(measurements.inches * 10) / 10;
+      return centimeters + " cm (" + inches + " in; " + feetAndInchesText(measurements.inches) + ")";
     }
 
     function weightBothText(quantity) {
