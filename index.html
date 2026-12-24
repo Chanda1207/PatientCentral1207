@@ -240,6 +240,8 @@
     var fhirClient = null;
     var heightDisplayUnit = "cm";
     var weightDisplayUnit = "kg";
+    var bmiDisplayUnit = "kg/m²";
+    var temperatureDisplayUnit = "°C";
     var vitalCodes = ["8302-2", "29463-7", "3141-9", "39156-5", "85354-9", "8480-6", "8462-4", "8867-4", "8310-5", "9279-1", "59408-5"];
 
     if (!cameBackFromAuth) {
@@ -279,6 +281,10 @@
         heightDisplayUnit = event.target.value;
       } else if (type === "weight") {
         weightDisplayUnit = event.target.value;
+      } else if (type === "bmi") {
+        bmiDisplayUnit = event.target.value;
+      } else if (type === "temperature") {
+        temperatureDisplayUnit = event.target.value;
       } else {
         return;
       }
@@ -560,6 +566,22 @@
       });
     }
 
+    function isBmiObservation(observation) {
+      return observationCodes(observation).indexOf("39156-5") !== -1;
+    }
+
+    function isTemperatureObservation(observation) {
+      return observationCodes(observation).indexOf("8310-5") !== -1;
+    }
+
+    function observationUnitControlType(observation) {
+      if (isHeightObservation(observation)) return "height";
+      if (isWeightObservation(observation)) return "weight";
+      if (isBmiObservation(observation)) return "bmi";
+      if (isTemperatureObservation(observation)) return "temperature";
+      return "";
+    }
+
     function isVitalObservation(observation) {
       var categories = Array.isArray(observation.category) ? observation.category : [];
       var hasVitalCategory = categories.some(function (category) {
@@ -604,21 +626,13 @@
       var observations = summary.results.filter(isVitalObservation);
       renderDatedCardList("vitals-list", "vitals-preview", observations, function (observation) {
         return vitalLine(observation, heightDisplayUnit, weightDisplayUnit);
-      }, function (observation) {
-        if (isHeightObservation(observation)) return "height";
-        if (isWeightObservation(observation)) return "weight";
-        return "";
-      });
+      }, observationUnitControlType);
     }
 
     function renderTestResults() {
       if (!summary) return;
       var observations = summary.results.filter(function (item) { return !isVitalObservation(item); });
-      renderDatedCardList("results-list", "results-preview", observations, resultLine, function (observation) {
-        if (isHeightObservation(observation)) return "height";
-        if (isWeightObservation(observation)) return "weight";
-        return "";
-      });
+      renderDatedCardList("results-list", "results-preview", observations, resultLine, observationUnitControlType);
     }
 
     function vitalLine(observation, heightUnit, weightUnit, bothUnits) {
@@ -653,6 +667,10 @@
             componentValue = bothUnits ? heightBothText(component.valueQuantity) : heightText(component.valueQuantity, heightUnit);
           } else if (componentCode === "29463-7" || componentCode === "3141-9") {
             componentValue = bothUnits ? weightBothText(component.valueQuantity) : weightText(component.valueQuantity, weightUnit);
+          } else if (componentCode === "39156-5") {
+            componentValue = bothUnits ? bmiBothText(component.valueQuantity) : formatVitalQuantity(component.valueQuantity, componentCode, bmiDisplayUnit);
+          } else if (componentCode === "8310-5") {
+            componentValue = bothUnits ? temperatureBothText(component.valueQuantity) : formatVitalQuantity(component.valueQuantity, componentCode, temperatureDisplayUnit);
           } else if (component.valueQuantity) {
             componentValue = isPainSeverity(component.code)
               ? conciseQuantityText(component.valueQuantity, 0)
@@ -666,6 +684,10 @@
         value = bothUnits ? heightBothText(observation.valueQuantity) : heightText(observation.valueQuantity, heightUnit);
       } else if (code === "29463-7" || code === "3141-9") {
         value = bothUnits ? weightBothText(observation.valueQuantity) : weightText(observation.valueQuantity, weightUnit);
+      } else if (code === "39156-5") {
+        value = bothUnits ? bmiBothText(observation.valueQuantity) : formatVitalQuantity(observation.valueQuantity, code, bmiDisplayUnit);
+      } else if (code === "8310-5") {
+        value = bothUnits ? temperatureBothText(observation.valueQuantity) : formatVitalQuantity(observation.valueQuantity, code, temperatureDisplayUnit);
       } else if (observation.valueQuantity) {
         value = isPainSeverity(observation.code)
           ? conciseQuantityText(observation.valueQuantity, 0)
@@ -775,18 +797,20 @@
       })[0];
     }
 
-    function formatVitalQuantity(quantity, code) {
-      var measurement = vitalMeasurement(quantity, code);
+    function formatVitalQuantity(quantity, code, displayUnit) {
+      var measurement = vitalMeasurement(quantity, code, displayUnit);
       return measurement.value + (measurement.unit ? " " + measurement.unit : "");
     }
 
-    function vitalMeasurement(quantity, code) {
+    function vitalMeasurement(quantity, code, displayUnit) {
       if (!quantity || quantity.value === undefined || quantity.value === null || String(quantity.value).trim() === "") {
         return { value: "Not recorded", unit: "" };
       }
 
       var value = Number(quantity.value);
       if (!Number.isFinite(value)) return { value: String(quantity.value), unit: quantity.unit || quantity.code || "" };
+      if (code === "8310-5") return temperatureMeasurement(quantity, displayUnit || temperatureDisplayUnit);
+      if (code === "39156-5") return bmiMeasurement(quantity, displayUnit || bmiDisplayUnit);
 
       var sourceUnit = String(quantity.code || quantity.unit || "").trim();
       var normalizedUnit = sourceUnit.toLowerCase().replace(/\s+/g, "");
@@ -811,20 +835,52 @@
         if (!normalizedUnit || ["/min", "1/min", "breaths/min", "breaths/minute", "{breaths}/min"].indexOf(normalizedUnit) !== -1) {
           unit = "breaths/min";
         }
-      } else if (code === "8310-5") {
-        if (["cel", "degc", "°c", "c"].indexOf(normalizedUnit) !== -1) unit = "°C";
-        else if (["[degf]", "degf", "°f", "f"].indexOf(normalizedUnit) !== -1) unit = "°F";
-        decimals = 1;
       } else if (code === "59408-5") {
         decimals = 0;
         if (!normalizedUnit || ["%", "percent"].indexOf(normalizedUnit) !== -1) unit = "%";
-      } else if (code === "39156-5") {
-        if (!normalizedUnit || ["kg/m2", "kg/m^2", "kg/m²"].indexOf(normalizedUnit) !== -1) unit = "kg/m²";
-        decimals = 1;
       }
 
       var formattedValue = decimals === null ? String(quantity.value) : String(Number(value.toFixed(decimals)));
       return { value: formattedValue, unit: unit };
+    }
+
+    function temperatureMeasurement(quantity, displayUnit) {
+      var sourceUnit = String(quantity.code || quantity.unit || "").trim();
+      var normalizedUnit = sourceUnit.toLowerCase().replace(/\s+/g, "");
+      var value = Number(quantity.value);
+      var celsius;
+      if (["cel", "degc", "°c", "c", ""].indexOf(normalizedUnit) !== -1) {
+        celsius = value;
+      } else if (["[degf]", "degf", "°f", "f"].indexOf(normalizedUnit) !== -1) {
+        celsius = (value - 32) * 5 / 9;
+      } else {
+        return { value: String(quantity.value), unit: sourceUnit };
+      }
+
+      var unit = displayUnit === "°F" ? "°F" : "°C";
+      var converted = unit === "°F" ? celsius * 9 / 5 + 32 : celsius;
+      return { value: String(Number(converted.toFixed(1))), unit: unit };
+    }
+
+    function bmiMeasurement(quantity, displayUnit) {
+      var sourceUnit = String(quantity.code || quantity.unit || "").trim();
+      var normalizedUnit = sourceUnit.toLowerCase().replace(/\s+/g, "");
+      var value = Number(quantity.value);
+      var kgPerSquareMeter;
+      if (["kg/m2", "kg/m^2", "kg/m²", ""].indexOf(normalizedUnit) !== -1) {
+        kgPerSquareMeter = value;
+      } else if (["lb/in2", "lb/in^2", "lb/in²", "lbs/in2", "lbs/in^2", "lbs/in²"].indexOf(normalizedUnit) !== -1) {
+        kgPerSquareMeter = value * 0.45359237 / (0.0254 * 0.0254);
+      } else {
+        return { value: String(quantity.value), unit: sourceUnit };
+      }
+
+      var unit = displayUnit === "lb/in²" ? "lb/in²" : "kg/m²";
+      var converted = unit === "lb/in²"
+        ? kgPerSquareMeter * (0.0254 * 0.0254) / 0.45359237
+        : kgPerSquareMeter;
+      var decimals = unit === "lb/in²" ? 4 : 1;
+      return { value: String(Number(converted.toFixed(decimals))), unit: unit };
     }
 
     function weightText(quantity, displayUnit) {
@@ -858,6 +914,20 @@
 
     function weightBothText(quantity) {
       return bothUnitText(weightText(quantity, "kg"), weightText(quantity, "lb"));
+    }
+
+    function bmiBothText(quantity) {
+      return bothUnitText(
+        formatVitalQuantity(quantity, "39156-5", "kg/m²"),
+        formatVitalQuantity(quantity, "39156-5", "lb/in²")
+      );
+    }
+
+    function temperatureBothText(quantity) {
+      return bothUnitText(
+        formatVitalQuantity(quantity, "8310-5", "°C"),
+        formatVitalQuantity(quantity, "8310-5", "°F")
+      );
     }
 
     function bothUnitText(first, second) {
@@ -993,12 +1063,16 @@
     function createUnitSelector(type) {
       var wrapper = document.createElement("span");
       var select = document.createElement("select");
-      var options = type === "height"
-        ? [["cm", "Centimeters"], ["in", "Inches"]]
-        : [["kg", "Kilograms"], ["lb", "Pounds"]];
+      var choices = {
+        height: [["cm", "Centimeters"], ["in", "Inches"]],
+        weight: [["kg", "Kilograms"], ["lb", "Pounds"]],
+        bmi: [["kg/m²", "kg/m²"], ["lb/in²", "lb/in²"]],
+        temperature: [["°C", "Celsius (°C)"], ["°F", "Fahrenheit (°F)"]]
+      };
+      var options = choices[type];
       wrapper.className = "inline-unit-control";
       select.setAttribute("data-unit-type", type);
-      select.setAttribute("aria-label", type === "height" ? "Select height units" : "Select weight units");
+      select.setAttribute("aria-label", "Select " + type + " units");
       select.addEventListener("click", function (event) { event.stopPropagation(); });
       options.forEach(function (option) {
         var element = document.createElement("option");
@@ -1006,7 +1080,13 @@
         element.textContent = option[1];
         select.appendChild(element);
       });
-      select.value = type === "height" ? heightDisplayUnit : weightDisplayUnit;
+      var selectedUnits = {
+        height: heightDisplayUnit,
+        weight: weightDisplayUnit,
+        bmi: bmiDisplayUnit,
+        temperature: temperatureDisplayUnit
+      };
+      select.value = selectedUnits[type];
       wrapper.appendChild(select);
       return wrapper;
     }
@@ -1504,6 +1584,10 @@
         value = bothUnits ? heightBothText(resource.valueQuantity) : heightText(resource.valueQuantity, heightDisplayUnit);
       } else if (resource.valueQuantity && isWeightObservation(resource)) {
         value = bothUnits ? weightBothText(resource.valueQuantity) : weightText(resource.valueQuantity, weightDisplayUnit);
+      } else if (resource.valueQuantity && isBmiObservation(resource)) {
+        value = bothUnits ? bmiBothText(resource.valueQuantity) : formatVitalQuantity(resource.valueQuantity, "39156-5", bmiDisplayUnit);
+      } else if (resource.valueQuantity && isTemperatureObservation(resource)) {
+        value = bothUnits ? temperatureBothText(resource.valueQuantity) : formatVitalQuantity(resource.valueQuantity, "8310-5", temperatureDisplayUnit);
       } else {
         value = resource.valueQuantity
           ? conciseQuantityText(resource.valueQuantity, painSeverity ? 0 : 2)
