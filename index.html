@@ -221,7 +221,7 @@
 
       <section id="share-section">
         <h2>SMART Health Link</h2>
-        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
+        <p class="muted">Refreshes the patient record, then hosts its encrypted document on the public SHL demo server as a SMART Health Link.</p>
         <p><button id="share" type="button">Create health link</button></p>
         <p id="share-status" class="muted"></p>
         <textarea id="share-link" hidden readonly></textarea>
@@ -1071,7 +1071,7 @@
         },
         body: token
       });
-      if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
+      if (!uploaded.ok) throw new Error("Could not host the encrypted patient record (" + uploaded.status + ").");
 
       var payload = {
         url: "https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id),
