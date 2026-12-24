@@ -273,7 +273,7 @@
         document.getElementById("share-status").textContent = error.message || String(error);
       });
     });
-    document.getElementById("vitals-list").addEventListener("change", function (event) {
+    function updateUnitDisplay(event) {
       var type = event.target.getAttribute("data-unit-type");
       if (type === "height") {
         heightDisplayUnit = event.target.value;
@@ -283,6 +283,10 @@
         return;
       }
       renderVitals();
+      renderTestResults();
+    }
+    ["vitals-list", "vitals-preview", "results-list", "results-preview"].forEach(function (id) {
+      document.getElementById(id).addEventListener("change", updateUnitDisplay);
     });
     document.querySelectorAll(".summary-nav a").forEach(function (link) {
       link.addEventListener("click", function (event) {
@@ -458,7 +462,7 @@
       ]);
       renderCardList("conditions-list", "conditions-preview", data.problems, function (item) { return codeText(item.code); });
       renderVitals();
-      renderDatedCardList("results-list", "results-preview", data.results.filter(function (item) { return !isVitalObservation(item); }), resultLine);
+      renderTestResults();
       renderCardList("allergies-list", "allergies-preview", data.allergies, function (item) { return codeText(item.code); });
       renderCardList("medications-list", "medications-preview", data.medications, medicationName);
       renderDatedCardList("immunizations-list", "immunizations-preview", data.immunizations, function (item) { return codeText(item.vaccineCode); });
@@ -607,7 +611,17 @@
       });
     }
 
-    function vitalLine(observation, heightUnit, weightUnit) {
+    function renderTestResults() {
+      if (!summary) return;
+      var observations = summary.results.filter(function (item) { return !isVitalObservation(item); });
+      renderDatedCardList("results-list", "results-preview", observations, resultLine, function (observation) {
+        if (isHeightObservation(observation)) return "height";
+        if (isWeightObservation(observation)) return "weight";
+        return "";
+      });
+    }
+
+    function vitalLine(observation, heightUnit, weightUnit, bothUnits) {
       var codes = observationCodes(observation);
       var code = codes.filter(function (item) { return vitalCodes.indexOf(item) !== -1; })[0] || "";
       var name = vitalDisplayName(observation.code) || "Vital";
@@ -636,9 +650,9 @@
           var componentName = vitalDisplayName(component.code) || name;
           var componentValue = "";
           if (componentCode === "8302-2") {
-            componentValue = heightText(component.valueQuantity, heightUnit);
+            componentValue = bothUnits ? heightBothText(component.valueQuantity) : heightText(component.valueQuantity, heightUnit);
           } else if (componentCode === "29463-7" || componentCode === "3141-9") {
-            componentValue = weightText(component.valueQuantity, weightUnit);
+            componentValue = bothUnits ? weightBothText(component.valueQuantity) : weightText(component.valueQuantity, weightUnit);
           } else if (component.valueQuantity) {
             componentValue = isPainSeverity(component.code)
               ? conciseQuantityText(component.valueQuantity, 0)
@@ -649,9 +663,9 @@
           return componentName + (componentValue ? ": " + componentValue : "");
         }).filter(Boolean).join("; ");
       } else if (code === "8302-2") {
-        value = heightText(observation.valueQuantity, heightUnit);
+        value = bothUnits ? heightBothText(observation.valueQuantity) : heightText(observation.valueQuantity, heightUnit);
       } else if (code === "29463-7" || code === "3141-9") {
-        value = weightText(observation.valueQuantity, weightUnit);
+        value = bothUnits ? weightBothText(observation.valueQuantity) : weightText(observation.valueQuantity, weightUnit);
       } else if (observation.valueQuantity) {
         value = isPainSeverity(observation.code)
           ? conciseQuantityText(observation.valueQuantity, 0)
@@ -838,6 +852,18 @@
       return rounded + (displayUnit === "lb" ? " lb" : " kg");
     }
 
+    function heightBothText(quantity) {
+      return bothUnitText(heightText(quantity, "cm"), heightText(quantity, "in"));
+    }
+
+    function weightBothText(quantity) {
+      return bothUnitText(weightText(quantity, "kg"), weightText(quantity, "lb"));
+    }
+
+    function bothUnitText(first, second) {
+      return first === second ? first : first + " (" + second + ")";
+    }
+
     function observationValue(observation) {
       if (observation.valueQuantity) return quantityText(observation.valueQuantity);
       if (observation.valueInteger !== undefined && observation.valueInteger !== null) return String(observation.valueInteger);
@@ -973,6 +999,7 @@
       wrapper.className = "inline-unit-control";
       select.setAttribute("data-unit-type", type);
       select.setAttribute("aria-label", type === "height" ? "Select height units" : "Select weight units");
+      select.addEventListener("click", function (event) { event.stopPropagation(); });
       options.forEach(function (option) {
         var element = document.createElement("option");
         element.value = option[0];
@@ -1008,6 +1035,7 @@
           var item = document.createElement("span");
           item.setAttribute("role", "listitem");
           item.textContent = row.text;
+          if (row.unitControl) item.appendChild(createUnitSelector(row.unitControl));
           groupRows.appendChild(item);
         });
         groupItem.appendChild(heading);
@@ -1157,9 +1185,11 @@
           section("Medications", "10160-0", entriesFor(data.medications)),
           section("Immunizations", "11369-6", entriesFor(data.immunizations)),
           section("Vitals", "8716-3", entriesFor(vitalObservations), observationNarrative(vitalObservations, function (item) {
-            return vitalLine(item, heightDisplayUnit, weightDisplayUnit);
+            return vitalLine(item, heightDisplayUnit, weightDisplayUnit, true);
           })),
-          section("Test results", "30954-2", entriesFor(testObservations), observationNarrative(testObservations, resultLine)),
+          section("Test results", "30954-2", entriesFor(testObservations), observationNarrative(testObservations, function (item) {
+            return resultLine(item, true);
+          })),
           section("Diagnostic reports", "", entriesFor(data.diagnosticReports)),
           section("Visits", "", entriesFor(data.encounters)),
           section("Appointments", "", entriesFor(data.appointments)),
@@ -1466,12 +1496,19 @@
       return parts.filter(Boolean).join(" — ");
     }
 
-    function resultLine(resource) {
+    function resultLine(resource, bothUnits) {
       var name = codeText(resource.code) || "Result";
       var painSeverity = isPainSeverity(resource.code);
-      var value = resource.valueQuantity
-        ? conciseQuantityText(resource.valueQuantity, painSeverity ? 0 : 2)
-        : observationValue(resource);
+      var value;
+      if (resource.valueQuantity && isHeightObservation(resource)) {
+        value = bothUnits ? heightBothText(resource.valueQuantity) : heightText(resource.valueQuantity, heightDisplayUnit);
+      } else if (resource.valueQuantity && isWeightObservation(resource)) {
+        value = bothUnits ? weightBothText(resource.valueQuantity) : weightText(resource.valueQuantity, weightDisplayUnit);
+      } else {
+        value = resource.valueQuantity
+          ? conciseQuantityText(resource.valueQuantity, painSeverity ? 0 : 2)
+          : observationValue(resource);
+      }
       if (painSeverity && !resource.valueQuantity && value) {
         var numericValue = String(value).match(/^([+-]?(?:\d+\.?\d*|\.\d+))(.*)$/);
         if (numericValue && Number.isFinite(Number(numericValue[1]))) {
