@@ -1180,12 +1180,45 @@
     }
 
     function observationNarrative(observations, formatLine) {
-      var lines = observations.map(formatLine).filter(Boolean);
-      if (!lines.length) return null;
-      var items = lines.map(function (line) { return "<li>" + escapeXhtml(line) + "</li>"; }).join("");
+      var rows = observations.map(function (observation, index) {
+        var date = resourceDate(observation);
+        return {
+          key: date.key,
+          date: date.label,
+          text: formatLine(observation),
+          index: index
+        };
+      }).filter(function (row) { return Boolean(row.text); });
+      if (!rows.length) return null;
+
+      rows.sort(function (a, b) {
+        if (a.key === b.key) return a.index - b.index;
+        if (!a.key) return 1;
+        if (!b.key) return -1;
+        return a.key < b.key ? 1 : -1;
+      });
+
+      var groups = [];
+      rows.forEach(function (row) {
+        var group = groups[groups.length - 1];
+        if (!group || group.key !== row.key) {
+          group = { key: row.key, date: row.date, rows: [] };
+          groups.push(group);
+        }
+        group.rows.push(row);
+      });
+
+      var content = ['<div xmlns="http://www.w3.org/1999/xhtml"><p>Values are formatted for readability; the structured view retains source precision.</p>'];
+      groups.forEach(function (group) {
+        content.push("<p><strong>" + escapeXhtml(group.date) + "</strong></p><ul>");
+        group.rows.forEach(function (row) {
+          content.push("<li>" + escapeXhtml(row.text) + "</li>");
+        });
+        content.push("</ul>");
+      });
       return {
         status: "additional",
-        div: '<div xmlns="http://www.w3.org/1999/xhtml"><p>Values are formatted for readability; the structured view retains source precision.</p><ul>' + items + "</ul></div>"
+        div: content.join("") + "</div>"
       };
     }
 
