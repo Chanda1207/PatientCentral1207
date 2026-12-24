@@ -1205,7 +1205,15 @@
     }
 
     function section(title, code, entries) {
-      var section = { title: title, code: code ? loinc(code, title) : { text: title } };
+      var sectionCode = code ? loinc(code, title) : {
+        coding: [{
+          system: "urn:smart-patient-app:health-record-section",
+          code: title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+          display: title
+        }],
+        text: title
+      };
+      var section = { title: title, code: sectionCode };
       if (entries.length) {
         section.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
       } else {
