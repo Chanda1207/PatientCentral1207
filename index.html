@@ -73,7 +73,7 @@
     <h1 id="page-title">Patient summary</h1>
 
     <section id="signed-out">
-      <p>Sign in to the selected SMART sandbox sample patient to view an International Patient Summary and create a SMART Health Link.</p>
+      <p>Sign in to the selected SMART sandbox sample patient to view a patient summary and create a SMART Health Link.</p>
       <ul>
         <li><a href="./launch.html">Sign in as the selected sample patient</a></li>
         <li><a href="./launch/launch.html">Choose a different sample patient</a></li>
@@ -237,6 +237,7 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
+    var fhirClient = null;
     var heightDisplayUnit = "cm";
     var weightDisplayUnit = "kg";
     var vitalCodes = ["8302-2", "29463-7", "3141-9", "39156-5", "85354-9", "8480-6", "8462-4", "8867-4", "8310-5", "9279-1", "59408-5"];
@@ -245,7 +246,10 @@
       location.replace("./launch.html");
     } else {
       FHIR.oauth2.ready()
-        .then(loadSummary)
+        .then(function (client) {
+          fhirClient = client;
+          return loadSummary(client);
+        })
         .then(function (data) {
           showSummary(data);
           document.getElementById("loading").hidden = true;
@@ -265,7 +269,7 @@
     });
 
     document.getElementById("share").addEventListener("click", function () {
-      createHealthLink(summary).catch(function (error) {
+      createHealthLink().catch(function (error) {
         document.getElementById("share-status").textContent = error.message || String(error);
       });
     });
@@ -1029,14 +1033,19 @@
       });
     }
 
-    // SMART Health Link: encrypt the IPS, host it on the public SHL demo API,
+    // SMART Health Link: encrypt the patient record, host it on the public SHL demo API,
     // then put that short manifest URL in the link. Spec:
     // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
-    async function createHealthLink(data) {
+    async function createHealthLink() {
       var status = document.getElementById("share-status");
-      status.textContent = "Encrypting the summary…";
+      if (!fhirClient) throw new Error("Sign in again before creating a health link.");
+      status.textContent = "Refreshing the patient record…";
+      var data = await loadSummary(fhirClient);
+      summary = data;
+      showSummary(data);
+      var bundle = patientRecordBundle(data);
+      status.textContent = "Encrypting the patient record…";
       var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
-      var bundle = ipsBundle(data);
       var keyBytes = crypto.getRandomValues(new Uint8Array(32));
       var key = base64url(keyBytes);
       var token = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle)))
@@ -1051,6 +1060,9 @@
       });
       if (!created.ok) throw new Error("Could not create a health link (" + created.status + ").");
       var shl = await created.json();
+      if (!shl || typeof shl.id !== "string" || !shl.id || typeof shl.managementToken !== "string" || !shl.managementToken) {
+        throw new Error("The health-link service returned an incomplete link.");
+      }
       var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
         method: "POST",
         headers: {
@@ -1062,9 +1074,9 @@
       if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
 
       var payload = {
-        url: "https://api.vaxx.link/api/shl/" + shl.id,
+        url: "https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id),
         key: key,
-        label: "International Patient Summary"
+        label: "Patient Health Record"
       };
       var shlink = "shlink:/" + base64url(JSON.stringify(payload));
       var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
@@ -1088,30 +1100,69 @@
       });
     }
 
-    function ipsBundle(data) {
-      var patient = data.patient;
-      var entries = [entry(patient)];
-      var problems = data.problems.map(entry);
-      var allergies = data.allergies.map(entry);
-      var medications = data.medications.map(entry);
-      var immunizations = data.immunizations.map(entry);
-      var results = data.results.map(entry);
-      entries = entries.concat(problems, allergies, medications, immunizations, results);
+    function patientRecordBundle(data) {
+      var linkedResources = Object.keys(data.linkedResources || {}).map(function (key) {
+        return data.linkedResources[key];
+      }).filter(function (resource) { return resource.resourceType !== "Patient"; });
+      var sourceResources = [data.patient]
+        .concat(data.problems, data.allergies, data.medications, data.immunizations, data.results)
+        .concat(data.encounters, data.appointments, data.diagnosticReports, data.procedures, data.carePlans, data.goals)
+        .concat(linkedResources);
+      var seen = Object.create(null);
+      var resources = [];
+      sourceResources.forEach(function (resource) {
+        if (!resource || !resource.resourceType) return;
+        var copy = JSON.parse(JSON.stringify(resource));
+        if (!copy.id) copy.id = crypto.randomUUID();
+        var key = copy.resourceType + "/" + copy.id;
+        if (seen[key]) return;
+        seen[key] = true;
+        resources.push(copy);
+      });
 
+      var entriesByKey = Object.create(null);
+      var entriesBySourceUrl = Object.create(null);
+      var entries = resources.map(function (resource) {
+        var bundleEntry = entry(resource);
+        entriesByKey[resource.resourceType + "/" + resource.id] = bundleEntry;
+        entriesBySourceUrl["urn:uuid:" + resource.id] = bundleEntry;
+        return bundleEntry;
+      });
+      entries.forEach(function (bundleEntry) {
+        rewriteBundleReferences(bundleEntry.resource, entriesByKey, entriesBySourceUrl);
+      });
+
+      function entriesFor(items) {
+        return items.map(function (resource) {
+          return entriesByKey[resource.resourceType + "/" + resource.id];
+        }).filter(Boolean);
+      }
+
+      var patientEntry = entriesByKey["Patient/" + data.patient.id];
+      if (!patientEntry) throw new Error("The patient record is missing from the health link.");
+      var timestamp = new Date().toISOString();
       var composition = {
         resourceType: "Composition",
         status: "final",
         type: loinc("60591-5", "Patient summary Document"),
-        subject: { reference: "urn:uuid:" + patient.id },
-        date: new Date().toISOString(),
-        title: "International Patient Summary",
+        subject: { reference: patientEntry.fullUrl },
+        date: timestamp,
+        title: "Patient Health Record",
         author: [{ display: "SMART Patient App" }],
         section: [
-          section("Problems", "11450-4", problems),
-          section("Allergies and intolerances", "48765-2", allergies),
-          section("Medications", "10160-0", medications),
-          section("Immunizations", "11369-6", immunizations),
-          section("Results", "30954-2", results)
+          section("Problems", "11450-4", entriesFor(data.problems)),
+          section("Allergies and intolerances", "48765-2", entriesFor(data.allergies)),
+          section("Medications", "10160-0", entriesFor(data.medications)),
+          section("Immunizations", "11369-6", entriesFor(data.immunizations)),
+          section("Vitals", "8716-3", entriesFor(data.results.filter(isVitalObservation))),
+          section("Test results", "30954-2", entriesFor(data.results.filter(function (item) { return !isVitalObservation(item); }))),
+          section("Diagnostic reports", "", entriesFor(data.diagnosticReports)),
+          section("Visits", "", entriesFor(data.encounters)),
+          section("Appointments", "", entriesFor(data.appointments)),
+          section("Procedures", "", entriesFor(data.procedures)),
+          section("Care plans", "", entriesFor(data.carePlans)),
+          section("Health goals", "", entriesFor(data.goals)),
+          section("Care team and facilities", "", entriesFor(linkedResources))
         ]
       };
       entries.unshift(entry(composition));
@@ -1119,18 +1170,42 @@
       return {
         resourceType: "Bundle",
         type: "document",
-        timestamp: new Date().toISOString(),
+        timestamp: timestamp,
         entry: entries
       };
     }
 
+    function bundleResourceKey(reference) {
+      var path = String(reference).split(/[?#]/)[0].replace(/\/_history\/[^/]+$/, "").replace(/\/+$/, "");
+      var segments = path.split("/");
+      return segments.length < 2 ? "" : segments[segments.length - 2] + "/" + segments[segments.length - 1];
+    }
+
+    function rewriteBundleReferences(value, entriesByKey, entriesBySourceUrl) {
+      if (Array.isArray(value)) {
+        value.forEach(function (item) { rewriteBundleReferences(item, entriesByKey, entriesBySourceUrl); });
+        return;
+      }
+      if (!value || typeof value !== "object") return;
+      if (typeof value.reference === "string" && value.reference.charAt(0) !== "#") {
+        var target = entriesBySourceUrl[value.reference] || entriesByKey[bundleResourceKey(value.reference)];
+        if (!target) {
+          throw new Error("A linked record is missing from the patient summary. Refresh the record and try again.");
+        }
+        value.reference = target.fullUrl;
+      }
+      Object.keys(value).forEach(function (key) {
+        rewriteBundleReferences(value[key], entriesByKey, entriesBySourceUrl);
+      });
+    }
+
     function entry(resource) {
       if (!resource.id) resource.id = crypto.randomUUID();
-      return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
+      return { fullUrl: "urn:uuid:" + crypto.randomUUID(), resource: resource };
     }
 
     function section(title, code, entries) {
-      var section = { title: title, code: loinc(code, title) };
+      var section = { title: title, code: code ? loinc(code, title) : { text: title } };
       if (entries.length) {
         section.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
       } else {
