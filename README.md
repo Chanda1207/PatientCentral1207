@@ -52,7 +52,7 @@ When the user selects **Create health link**, the app refreshes the record, buil
 
 The app uses a standalone SMART launch. It requests patient access through the sandbox, returns to the app after authorization, and retrieves the selected patient's data using the authorized FHIR client. The launch configuration is built into the app; no manual setup is needed for the hosted version.
 
-The app uses the SMART on FHIR JavaScript client library, [**fhirclient.js**](https://docs.smarthealthit.org/client-js/), version [**3.0.1**](https://github.com/smart-on-fhir/client-js/releases/tag/v3.0.1), for authorization and FHIR requests.
+The app uses the SMART on FHIR JavaScript client library, [**fhirclient.js**](https://docs.smarthealthit.org/client-js/), version [**3.0.1**](https://docs.smarthealthit.org/client-js/), for authorization and FHIR requests.
 
 | Component | In the app |
 | --- | --- |
