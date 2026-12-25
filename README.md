@@ -2,7 +2,7 @@
 
 ## Working app and clear purpose
 
-A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in against the SMART Health IT R4 sandbox. The app displays a patient summary and can create a SMART Health Link to a broader patient-record document.
+The purpose of this patient-facing SMART on FHIR app is to give patients access to their health information in one location. This demonstration connects to the SMART Health IT R4 sandbox, displays the available patient records, and can create a SMART Health Link to a patient-record document.
 
 **Launch the app:** https://chanda1207.github.io/PatientCentral1207/
 
