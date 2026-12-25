@@ -13,17 +13,6 @@ The app is a demonstration for exploring sample patient records and sharing a sn
 1. **URL:** Open https://chanda1207.github.io/PatientCentral1207/. It redirects to the patient sign-in page.
 2. **Sandbox:** The app connects to the SMART Health IT R4 sandbox (`launch.smarthealthit.org`) using sample patient data. No launcher setup is needed: `launch.html` already contains the sandbox settings.
 3. **Launch:** Choose the preselected sample patient, Mrs. Paula Kuvalis, and complete the sandbox sign-in and authorization prompts. The app then opens the patient summary. To use another sample patient, select **Choose a different sample patient** from the app's sign-out screen, or open the [patient picker](https://chanda1207.github.io/PatientCentral1207/launch/launch.html), and follow its instructions.
-4. **Settings:** The launch configuration is built into the app; no manual setup is needed for the hosted version:
-
-   | Setting | Value |
-   | --- | --- |
-   | Launch type | Standalone patient launch |
-   | FHIR version | R4 |
-   | Sandbox | SMART Health IT R4 simulator |
-   | Client ID | `my_web_app` (public client; no client secret) |
-   | Redirect URL for the default launch | `https://chanda1207.github.io/PatientCentral1207/index.html` |
-   | Patient | Mrs. Paula Kuvalis by default, or another sample patient selected through the picker |
-   | Authorization scopes | `launch/patient openid fhirUser` and patient read access for Patient, AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation, Encounter, DiagnosticReport, Procedure, CarePlan, Goal, Practitioner, Organization, and Appointment |
 
 ## FHIR data retrieval and use
 
@@ -42,7 +31,17 @@ When the user selects **Create health link**, the app refreshes the record, buil
 
 ## SMART workflow and settings
 
-The app uses a standalone SMART launch. It requests patient access through the sandbox, returns to the app after authorization, and retrieves the selected patient's data using the authorized FHIR client. The client ID, redirect URL, scopes, and other settings are listed in the [launch instructions](#launch-instructions).
+The app uses a standalone SMART launch. It requests patient access through the sandbox, returns to the app after authorization, and retrieves the selected patient's data using the authorized FHIR client. The launch configuration is built into the app; no manual setup is needed for the hosted version.
+
+| Component | In the app |
+| --- | --- |
+| Launch type | Standalone patient launch |
+| FHIR version | R4 |
+| Sandbox | SMART Health IT R4 simulator |
+| Client ID | `my_web_app` (public client; no client secret) |
+| Redirect URL for the default launch | `https://chanda1207.github.io/PatientCentral1207/index.html` |
+| Patient | Mrs. Paula Kuvalis by default, or another sample patient selected through the picker |
+| Authorization scopes | `launch/patient openid fhirUser` and patient read access for Patient, AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation, Encounter, DiagnosticReport, Procedure, CarePlan, Goal, Practitioner, Organization, and Appointment |
 
 ## Accurate and understandable information
 
