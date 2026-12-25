@@ -2,6 +2,27 @@
 
 A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in against the SMART Health IT R4 sandbox. The app displays a patient summary and can create a SMART Health Link to a broader patient-record document.
 
+**[Launch the app](https://chanda1207.github.io/PatientCentral1207/)** · **[View the repository](https://github.com/Chanda1207/PatientCentral1207)**
+
+## Launch instructions
+
+1. **URL:** Open the [app launch URL](https://chanda1207.github.io/PatientCentral1207/). It redirects to the patient sign-in page.
+2. **Sandbox:** The app connects to the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/) using sample patient data.
+3. **Launch:** Choose the preselected sample patient, Mrs. Paula Kuvalis, and complete the sandbox sign-in and authorization prompts. The app then opens the patient summary. To use another sample patient, select **Choose a different sample patient** from the app's sign-out screen, or open the [patient picker](https://chanda1207.github.io/PatientCentral1207/launch/launch.html), and follow its instructions.
+4. **Settings:** The launch configuration is built into the app; no manual setup is needed for the hosted version:
+
+   | Setting | Value |
+   | --- | --- |
+   | Launch type | Standalone patient launch |
+   | FHIR version | R4 |
+   | Sandbox | SMART Health IT R4 simulator |
+   | Client ID | `my_web_app` (public client; no client secret) |
+   | Redirect URL for the default launch | `https://chanda1207.github.io/PatientCentral1207/index.html` |
+   | Patient | Mrs. Paula Kuvalis by default, or another sample patient selected through the picker |
+   | Authorization scopes | `launch/patient openid fhirUser` and patient read access for Patient, AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation, Encounter, DiagnosticReport, Procedure, CarePlan, Goal, Practitioner, Organization, and Appointment |
+
+Use sample data only. SMART Health Links created by the app are encrypted and hosted on a public demonstration service.
+
 ## Files
 
 | File | Purpose |
