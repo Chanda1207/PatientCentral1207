@@ -6,7 +6,7 @@ A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in agains
 
 **Launch the app:** https://chanda1207.github.io/PatientCentral1207/
 
-**[View the repository](https://github.com/Chanda1207/PatientCentral1207)**
+**Repository:** https://github.com/Chanda1207/PatientCentral1207
 
 The app is a demonstration for exploring sample patient records and sharing a snapshot; it is not intended for clinical use or as a substitute for medical advice.
 
