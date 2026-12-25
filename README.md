@@ -12,7 +12,7 @@ The app is a demonstration for exploring sample patient records and sharing a sn
 
 1. **URL:** Open `https://chanda1207.github.io/PatientCentral1207/launch.html` to start patient sign-in.
 2. **Sandbox:** The app connects to the SMART Health IT R4 sandbox (`launch.smarthealthit.org`) using sample patient data.
-3. **Launch:** Choose the preselected sample patient, Mrs. Paula Kuvalis, and complete the sandbox sign-in and authorization prompts.
+3. **Launch mode:** Standalone patient launch. Choose the preselected sample patient, Mrs. Paula Kuvalis, and complete the sandbox sign-in and authorization prompts.
 
 ## FHIR data retrieval and use
 
