@@ -21,6 +21,7 @@ The app is a demonstration for exploring sample patient records and sharing a sn
 3. **Launch mode:** Standalone patient launch.
 4. **Sign in:** Select the sample patient and follow the sandbox sign-in and authorization prompts.
 5. **View the app:** After the redirect, open a section of the patient summary to view its information.
+6. **Create a SMART Health Link:** Return to the full summary, select **Create health link**, then scan the QR code or open the link to view the shared record.
 
 ## 2. FHIR data retrieval and use
 
