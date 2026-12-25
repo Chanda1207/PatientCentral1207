@@ -1,6 +1,6 @@
 # SMART Patient App
 
-This SMART on FHIR app is intended for patients who want to access their health information in one location. Its main feature is a patient summary that brings available information, such as vitals, test results, medications, visits, and appointments, together in one view. The app retrieves the selected patient's FHIR data from the SMART Health IT R4 sandbox and displays it in organized sections. At the user's request, it refreshes that data to create an encrypted SMART Health Link to a patient-record document.
+**1. Working app and clear purpose:** This SMART on FHIR app is intended for patients who want to access their health information in one location. Its main feature is a patient summary that brings available information, such as vitals, test results, medications, visits, and appointments, together in one view. The app retrieves the selected patient's FHIR data from the SMART Health IT R4 sandbox and displays it in organized sections. At the user's request, it refreshes that data to create an encrypted SMART Health Link to a patient-record document.
 
 **Launch the app:** https://chanda1207.github.io/PatientCentral1207/
 
@@ -14,7 +14,7 @@ The app is a demonstration for exploring sample patient records and sharing a sn
 2. **Sandbox:** The app connects to the SMART Health IT R4 sandbox (`launch.smarthealthit.org`) using sample patient data.
 3. **Launch mode:** Standalone patient launch.
 
-## FHIR data retrieval and use
+## 2. FHIR data retrieval and use
 
 After authorization, the app reads the selected patient and searches the sandbox for patient-scoped FHIR R4 resources. It follows pagination links to retrieve available results.
 
@@ -40,7 +40,7 @@ Encounter searches request `_include=Encounter:participant` and `_include=Encoun
 
 When the user selects **Create health link**, the app refreshes the record, builds a FHIR document from the retrieved resources, resolves included references, and encrypts the document before uploading it to the SMART Health Link demo service. It reports an error if required data cannot be loaded or a referenced resource is missing.
 
-## SMART workflow and settings
+## 3. SMART workflow and settings
 
 The app uses a standalone SMART launch. It requests patient access through the sandbox, returns to the app after authorization, and retrieves the selected patient's data using the authorized FHIR client. The launch configuration is built into the app; no manual setup is needed for the hosted version.
 
@@ -55,14 +55,14 @@ The app uses a standalone SMART launch. It requests patient access through the s
 | Starting authorization | `launch.html` calls `FHIR.oauth2.authorize()` to begin sign-in with the sandbox |
 | Completing authorization | `index.html` calls `FHIR.oauth2.ready()` after the redirect to obtain the authorized FHIR client |
 
-## Accurate and understandable information
+## 4. Accurate and understandable information
 
 - Records come from the selected patient's sandbox data. A missing reading or an empty category means none was returned; it does not prove that the patient has no such condition or history. The app does not invent missing measurements.
 - Results and other dated records are grouped by date, with future appointments listed first. Some displayed numeric values are rounded for readability; the shared document's structured FHIR resources preserve the source values.
 - Height, weight, BMI and temperature have unit selectors where matching readings are available. Height in inches also shows feet and inches. BMI in lb/in² is a literal unit conversion and is much smaller than the familiar BMI value in kg/m².
 - Shared Card Details presents height, weight, BMI and temperature in both supported units when their source units are recognized. A health link is a snapshot: create a new link after the underlying record changes.
 
-## Responsible development
+## 5. Responsible development
 
 ### Synthetic patient data
 
