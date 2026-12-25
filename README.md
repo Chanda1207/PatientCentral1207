@@ -78,7 +78,7 @@ Do not commit access tokens, passwords, private keys, or other secrets to the pu
 
 - The app reads available resources for one selected patient from the configured sandbox; it does not combine records from multiple health systems or modify the source record.
 - The displayed record depends on what the sandbox returns. Missing data is not proof that a condition, medication, or measurement does not exist.
-- A SMART Health Link is a snapshot, not a live record. The encrypted document is hosted on the public [demo API](https://api.vaxx.link) and opened through the [viewer](https://viewer.tcpdev.org/); the app depends on those services and external libraries being available.
+- A SMART Health Link is a snapshot, not a live record. The encrypted document is hosted on the public demo API (`https://api.vaxx.link`) and opened through the viewer (`https://viewer.tcpdev.org/`); the app depends on those services and external libraries being available.
 - The health link and QR code contain the information needed to open the shared record. Anyone who receives the link can access it, so share only with intended recipients.
 - This demonstration should not be assumed to meet production security or regulatory requirements. Test changes with sample data and verify both launch and shared-card behavior.
 
