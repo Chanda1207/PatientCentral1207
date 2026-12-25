@@ -2,6 +2,8 @@
 
 **1. Working app and clear purpose:** This SMART on FHIR app is intended for patients who want to access their health information in one location. Its main feature is a patient summary that brings available information, such as vitals, test results, medications, visits, and appointments, together in one view. The app retrieves the selected patient's FHIR data from the SMART Health IT R4 sandbox and displays it in organized sections. At the user's request, it refreshes that data to create an encrypted SMART Health Link to a patient-record document.
 
+**Changes from the starter app:** The original app was a static teaching scaffold with a health check and launch stub; SMART authorization was not yet implemented. This version adds sandbox authorization, FHIR data retrieval, a patient summary dashboard, and QR-based SMART Health Link sharing.
+
 **Launch the app:** https://chanda1207.github.io/PatientCentral1207/
 
 **Repository:** https://github.com/Chanda1207/PatientCentral1207
@@ -38,11 +40,15 @@ The requests below are relative to the sandbox FHIR base URL; `{patient-id}` is 
 
 Encounter searches request `_include=Encounter:participant` and `_include=Encounter:service-provider`; appointment searches request `_include=Appointment:actor` to retrieve linked resources.
 
+**Resource relationships:** Searches are scoped to the selected Patient. Encounter and Appointment references can link visits to practitioners and facilities, whose details are shown when available. DiagnosticReport `result` references are matched to retrieved Observation resources so their results can appear within the report; those observations also remain visible in their own category.
+
 When the user selects **Create health link**, the app refreshes the record, builds a FHIR document from the retrieved resources, resolves included references, and encrypts the document before uploading it to the SMART Health Link demo service. It reports an error if required data cannot be loaded or a referenced resource is missing.
 
 ## 3. SMART workflow and settings
 
 The app uses a standalone SMART launch. It requests patient access through the sandbox, returns to the app after authorization, and retrieves the selected patient's data using the authorized FHIR client. The launch configuration is built into the app; no manual setup is needed for the hosted version.
+
+The app uses the SMART on FHIR JavaScript client library, **fhirclient 3.0.1**, for authorization and FHIR requests.
 
 | Component | In the app |
 | --- | --- |
