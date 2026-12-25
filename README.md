@@ -50,9 +50,10 @@ The app uses a standalone SMART launch. It requests patient access through the s
 | FHIR version | R4 |
 | Sandbox | SMART Health IT R4 simulator |
 | Client ID | `my_web_app` (public client; no client secret) |
+| Scopes | `launch/patient openid fhirUser` and patient read access for Patient, AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation, Encounter, DiagnosticReport, Procedure, CarePlan, Goal, Practitioner, Organization, and Appointment |
+| Starting authorization | `launch.html` calls `FHIR.oauth2.authorize()` to begin sign-in with the sandbox |
+| Completing authorization | `index.html` calls `FHIR.oauth2.ready()` after the redirect to obtain the authorized FHIR client |
 | Redirect URL for the default launch | `https://chanda1207.github.io/PatientCentral1207/index.html` |
-| Patient | Mrs. Paula Kuvalis by default, or another sample patient selected through the picker |
-| Authorization scopes | `launch/patient openid fhirUser` and patient read access for Patient, AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation, Encounter, DiagnosticReport, Procedure, CarePlan, Goal, Practitioner, Organization, and Appointment |
 
 ## Accurate and understandable information
 
