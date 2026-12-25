@@ -14,6 +14,25 @@ The app is a demonstration for exploring sample patient records and sharing a sn
 2. **Sandbox:** The app connects to the SMART Health IT R4 sandbox (`launch.smarthealthit.org`) using sample patient data.
 3. **Launch mode:** Standalone patient launch.
 
+### Demonstrating “Kill the Clipboard”
+
+This feature is intended to make available patient information easier to share instead of repeatedly copying it onto forms.
+
+1. Follow the launch instructions and sign in with a sandbox sample patient.
+2. Open the summary sections to show the information available for that patient.
+3. Select **Create health link** and wait for the QR code and link to appear.
+4. Scan the QR code or open the link, then review the shared Card Details in the viewer.
+
+**Information used and shared:** The app uses the selected patient's available FHIR records, including demographics, vitals, results, conditions, allergies, medications, immunizations, visits, appointments, and other listed record categories. The shared document can also include linked providers and facilities. The contents depend on what the sandbox returns.
+
+**How it works:** The app refreshes the patient data, assembles and encrypts a FHIR document, and uploads the encrypted document to a demonstration hosting service. The QR code opens a viewer link containing the information needed to retrieve and decrypt that snapshot.
+
+**How it reduces repeated entry:** A patient can share the same summary for someone else to review instead of manually copying available details each time. This is a demonstration of sharing: a recipient may still need to verify information or enter it into their own system.
+
+**What works now:** A patient can view sandbox data and create a QR code or link to a shared snapshot when the required services are available. The structured view preserves source values.
+
+**Possible future improvements:** Support secure connections to real healthcare systems, combine information from multiple organizations, and enable compatible provider systems to import shared data. These capabilities are not currently implemented.
+
 ## 2. FHIR data retrieval and use
 
 After authorization, the app reads the selected patient and searches the sandbox for patient-scoped FHIR R4 resources. It follows pagination links to retrieve available results.
