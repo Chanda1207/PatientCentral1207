@@ -124,7 +124,3 @@ This feature is intended to make available patient information easier to share i
 | Patient sign-in | `https://<owner>.github.io/<repo>/launch.html` |
 
 These URLs assume a project site with the default domain. A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`, with the file paths directly under that root. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-
-## Patient sign-in
-
-`launch.html` starts a standalone launch at the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/). The scope includes `patient/Patient.read` plus AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation, Encounter, DiagnosticReport, Procedure, CarePlan, Goal, Practitioner, Organization, and Appointment. Practitioner and Organization records are included only to resolve references on the selected patient's Encounters and Appointments. The app builds a FHIR patient-record document from the loaded patient resources and resolves references to entries within that document before creating a [SMART Health Link](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html). The encrypted link is hosted on the public [SHL demo API](https://api.vaxx.link) and can be opened in the [viewer](https://viewer.tcpdev.org/). [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html)
