@@ -18,14 +18,25 @@ The app is a demonstration for exploring sample patient records and sharing a sn
 
 After authorization, the app reads the selected patient and searches the sandbox for patient-scoped FHIR R4 resources. It follows pagination links to retrieve available results.
 
-| FHIR resource | How the app uses it |
-| --- | --- |
-| Patient | Name, date of birth, demographics and contact information |
-| Observation | Vitals and test results |
-| Condition, AllergyIntolerance, MedicationRequest, Immunization | Problems, allergies, medications and immunizations |
-| Encounter, Appointment | Visits and appointments, including future appointments |
-| DiagnosticReport, Procedure, CarePlan, Goal | Reports, procedures, care plans and health goals |
-| Practitioner, Organization | Provider and facility details linked to visits and appointments |
+The requests below are relative to the sandbox FHIR base URL; `{patient-id}` is the selected patient's ID. Searches also request `_count=20` and follow any next-page links.
+
+| FHIR resource | Requests | How the app uses it |
+| --- | --- | --- |
+| Patient | `GET Patient/{patient-id}` | Name, date of birth, demographics and contact information |
+| Observation | `GET Observation?patient={patient-id}&_sort=-date` | Vitals and test results |
+| Condition | `GET Condition?patient={patient-id}` | Problems |
+| AllergyIntolerance | `GET AllergyIntolerance?patient={patient-id}` | Allergies |
+| MedicationRequest | `GET MedicationRequest?patient={patient-id}` | Medications |
+| Immunization | `GET Immunization?patient={patient-id}` | Immunizations |
+| Encounter | `GET Encounter?patient={patient-id}` | Visits |
+| Appointment | `GET Appointment?patient={patient-id}` | Appointments, including future appointments |
+| DiagnosticReport | `GET DiagnosticReport?patient={patient-id}` | Diagnostic reports |
+| Procedure | `GET Procedure?patient={patient-id}` | Procedures |
+| CarePlan | `GET CarePlan?patient={patient-id}` | Care plans |
+| Goal | `GET Goal?patient={patient-id}` | Health goals |
+| Practitioner, Organization | Included in Encounter and Appointment searches when returned by the server | Provider and facility details linked to visits and appointments |
+
+Encounter searches request `_include=Encounter:participant` and `_include=Encounter:service-provider`; appointment searches request `_include=Appointment:actor` to retrieve linked resources.
 
 When the user selects **Create health link**, the app refreshes the record, builds a FHIR document from the retrieved resources, resolves included references, and encrypts the document before uploading it to the SMART Health Link demo service. It reports an error if required data cannot be loaded or a referenced resource is missing.
 
