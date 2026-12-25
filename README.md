@@ -1,10 +1,14 @@
 # SMART Patient App
 
+## Working app and clear purpose
+
 A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in against the SMART Health IT R4 sandbox. The app displays a patient summary and can create a SMART Health Link to a broader patient-record document.
 
 **[Launch the app](https://chanda1207.github.io/PatientCentral1207/)** · **[View the repository](https://github.com/Chanda1207/PatientCentral1207)**
 
-## Launch instructions
+The app is a demonstration for exploring sample patient records and sharing a snapshot; it is not intended for clinical use or as a substitute for medical advice.
+
+## SMART workflow and settings
 
 1. **URL:** Open the [app launch URL](https://chanda1207.github.io/PatientCentral1207/). It redirects to the patient sign-in page.
 2. **Sandbox:** The app connects to the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/) using sample patient data.
@@ -21,7 +25,34 @@ A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in agains
    | Patient | Mrs. Paula Kuvalis by default, or another sample patient selected through the picker |
    | Authorization scopes | `launch/patient openid fhirUser` and patient read access for Patient, AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation, Encounter, DiagnosticReport, Procedure, CarePlan, Goal, Practitioner, Organization, and Appointment |
 
-Use sample data only. SMART Health Links created by the app are encrypted and hosted on a public demonstration service.
+## FHIR data retrieval and use
+
+After authorization, the app reads the selected patient and searches the sandbox for patient-scoped FHIR R4 resources. It follows pagination links to retrieve available results.
+
+| FHIR resource | How the app uses it |
+| --- | --- |
+| Patient | Name, date of birth, demographics and contact information |
+| Observation | Vitals and test results |
+| Condition, AllergyIntolerance, MedicationRequest, Immunization | Problems, allergies, medications and immunizations |
+| Encounter, Appointment | Visits and appointments, including future appointments |
+| DiagnosticReport, Procedure, CarePlan, Goal | Reports, procedures, care plans and health goals |
+| Practitioner, Organization | Provider and facility details linked to visits and appointments |
+
+When the user selects **Create health link**, the app refreshes the record, builds a FHIR document from the retrieved resources, resolves included references, and encrypts the document before uploading it to the SMART Health Link demo service. It reports an error if required data cannot be loaded or a referenced resource is missing.
+
+## Accurate and understandable information
+
+- Records come from the selected patient's sandbox data. A missing reading or an empty category means none was returned; it does not prove that the patient has no such condition or history. The app does not invent missing measurements.
+- Results and other dated records are grouped by date, with future appointments listed first. Some displayed numeric values are rounded for readability; the shared document's structured FHIR resources preserve the source values.
+- Height, weight, BMI and temperature have unit selectors where matching readings are available. Height in inches also shows feet and inches. BMI in lb/in² is a literal unit conversion and is much smaller than the familiar BMI value in kg/m².
+- Shared Card Details presents height, weight, BMI and temperature in both supported units when their source units are recognized. A health link is a snapshot: create a new link after the underlying record changes.
+
+## Responsible development
+
+- **Use sample data only.** This app uses a public sandbox and demonstration services; it is not intended for real patient information or clinical decisions.
+- **Share carefully.** The app encrypts shared documents, but the health link and QR code contain the information needed to open them. Anyone who receives the link can access the shared record; share it only with intended recipients.
+- **Know the limits.** The app depends on the sandbox, external libraries, the public [SMART Health Link demo API](https://api.vaxx.link), and the [viewer](https://viewer.tcpdev.org/). Availability, data completeness, and compatibility depend on those services. Do not assume this demonstration meets production security or regulatory requirements.
+- **Review changes.** The [source repository](https://github.com/Chanda1207/PatientCentral1207) makes the implementation available for review. Test changes with sample data, verify launch and shared-card behavior, and avoid committing credentials or real patient data.
 
 ## Files
 
@@ -37,7 +68,7 @@ Use sample data only. SMART Health Links created by the app are encrypted and ho
 
 1. Put these files, including `.nojekyll`, at the root of a GitHub project repository and push them to `main`.
 2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, then **main** and **/(root)**. Save.
-3. After deployment, open the app to go directly to the SMART sandbox sign-in with Mrs. Paula Kuvalis configured in the patient selector. Choose Paula to view her summary. Use **Choose a different sample patient** to select another record; patient names are read from FHIR. After sign-in, the app shows the summary dashboard with a distinct soft color for each section card. Selecting a section link or card opens a section-only page. Use **Back to full summary**, **Previous**, **Next**, or the browser Back/Forward buttons to move between pages. List cards preview items vertically. The Patient section includes address and contact information, language, and marital status when present. Numeric test results display at up to two decimal places, except pain-severity readings, which display as whole numbers. Vitals, test results, immunizations, visits, appointments, diagnostic reports, procedures, care plans, and goals are grouped by date. Upcoming appointments appear first when present; other records are newest first, with patient-friendly date headings such as Jan 5, 2025. Visits and appointments show provider and facility details when available. Diagnostic reports and their linked observations remain visible in their respective categories; overlapping records are not removed. Vitals use clinical labels and units, including blood pressure in systolic/diastolic format, pulse in bpm, respiratory rate in breaths per minute, and oxygen saturation in percent. Height, weight, BMI, and temperature selectors appear beside readings in the vitals and test-results lists and previews, and update all readings of that type. They offer centimeters/inches (including a feet-and-inches equivalent when inches are selected), kilograms/pounds, kg/m²/lb/in², and °C/°F, respectively. The BMI imperial value is a literal lb/in² conversion and is therefore much smaller than the familiar BMI index. SMART Health Link Card Details displays both units, including feet and inches for height, while its structured view preserves source values and precision. **Create health link** refreshes the patient data from FHIR, builds a patient-record document from all displayed categories and linked providers/facilities, rewrites references to resources inside the document, encrypts it, hosts it on the public [SHL demo API](https://api.vaxx.link), and shows a QR code you can scan. Link creation stops with an error if a referenced resource is missing rather than publishing a broken reference.
+3. Follow the [launch instructions](#smart-workflow-and-settings) to sign in with a sample patient. Open a dashboard card to view its records, then use **Back to full summary**, **Previous**, **Next**, or the browser navigation buttons to move between sections. To verify sharing, create a health link and open the resulting link or QR code.
 
 | Page | Default GitHub Pages URL |
 | --- | --- |
