@@ -64,10 +64,23 @@ The app uses a standalone SMART launch. It requests patient access through the s
 
 ## Responsible development
 
-- **Use sample data only.** This app uses a public sandbox and demonstration services; it is not intended for real patient information or clinical decisions.
-- **Share carefully.** The app encrypts shared documents, but the health link and QR code contain the information needed to open them. Anyone who receives the link can access the shared record; share it only with intended recipients.
-- **Know the limits.** The app depends on the sandbox, external libraries, the public [SMART Health Link demo API](https://api.vaxx.link), and the [viewer](https://viewer.tcpdev.org/). Availability, data completeness, and compatibility depend on those services. Do not assume this demonstration meets production security or regulatory requirements.
-- **Review changes.** The [source repository](https://github.com/Chanda1207/PatientCentral1207) makes the implementation available for review. Test changes with sample data, verify launch and shared-card behavior, and avoid committing credentials or real patient data.
+### Synthetic patient data
+
+The SMART Health IT sandbox provides synthetic sample patient records for testing and demonstration. These records are not a substitute for real clinical records and may be incomplete or contain unrealistic information. Use sample data only; this app is not intended for real patient information or clinical decisions.
+
+### Secret protection
+
+The app starts SMART sign-in through the sandbox and uses a public client ID; it does not require a client secret. The FHIR client handles authorization in the browser rather than placing access tokens or passwords in the app's source code. Signing out clears session storage for the app's origin in the current browser tab.
+
+Do not commit access tokens, passwords, private keys, or other secrets to the public repository. Before submitting or sharing screenshots, logs, URLs, or other materials, remove credentials, authorization codes, tokens, and sensitive information. Keep any credentials needed for development tooling in an appropriate secret manager or protected environment, not in browser code or submitted files. If a secret is exposed, revoke or rotate it.
+
+### Limitations
+
+- The app reads available resources for one selected patient from the configured sandbox; it does not combine records from multiple health systems or modify the source record.
+- The displayed record depends on what the sandbox returns. Missing data is not proof that a condition, medication, or measurement does not exist.
+- A SMART Health Link is a snapshot, not a live record. The encrypted document is hosted on the public [demo API](https://api.vaxx.link) and opened through the [viewer](https://viewer.tcpdev.org/); the app depends on those services and external libraries being available.
+- The health link and QR code contain the information needed to open the shared record. Anyone who receives the link can access it, so share only with intended recipients.
+- This demonstration should not be assumed to meet production security or regulatory requirements. Test changes with sample data and verify both launch and shared-card behavior.
 
 ## Files
 
