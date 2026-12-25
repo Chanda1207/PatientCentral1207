@@ -2,7 +2,7 @@
 
 **1. Working app and clear purpose:** This SMART on FHIR app is intended for patients who want to access their health information in one location. Its main feature is a patient summary that brings available information, such as vitals, test results, medications, visits, and appointments, together in one view. The app retrieves the selected patient's FHIR data from the SMART Health IT R4 sandbox and displays it in organized sections. At the user's request, it refreshes that data to create an encrypted SMART Health Link to a patient-record document.
 
-**Changes from the starter app:** The original app was a static teaching scaffold with a health check and launch stub; SMART authorization was not yet implemented. This version adds sandbox authorization and more information from the patient record, organized into a patient-friendly dashboard with updated formatting and colors. Dropdowns let patients switch between familiar measurement units. It also adds QR-based SMART Health Link sharing.
+**Changes from the starter app:** This version adds more information from the patient record, organized into a patient-friendly dashboard with updated formatting and colors. Dropdowns let patients switch between familiar measurement units.
 
 **Launch the app:** https://chanda1207.github.io/PatientCentral1207/
 
